@@ -1,9 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Suspense, useState, type FormEvent } from "react";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,32 +26,46 @@ function ResetForm() {
     }
   }
 
-  if (!token) return <p>Missing token.</p>;
-  if (done) return <p>Password updated. You can sign in.</p>;
+  if (!token) return <p className="text-sm text-destructive">Missing token.</p>;
+  if (done) {
+    return (
+      <p className="text-sm">
+        Password updated.{" "}
+        <Link className="text-primary hover:underline" href="/login">
+          Sign in
+        </Link>
+      </p>
+    );
+  }
 
   return (
-    <form className="mt-6 grid gap-4" onSubmit={onSubmit}>
+    <form className="grid gap-4" onSubmit={onSubmit}>
       <label className="grid gap-1.5">
         <Label htmlFor="password">New password</Label>
-        <Input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={10} required />
+        <Input
+          id="password"
+          type="password"
+          className="h-11"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          minLength={10}
+          required
+        />
       </label>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit">Update password</Button>
+      <Button type="submit" size="lg" className="w-full">
+        Update password
+      </Button>
     </form>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto w-full max-w-md px-4 py-16">
-        <h1 className="font-heading text-3xl">Choose a new password</h1>
-        <Suspense>
-          <ResetForm />
-        </Suspense>
-      </main>
-      <SiteFooter />
-    </>
+    <AuthShell title="Choose a new password">
+      <Suspense>
+        <ResetForm />
+      </Suspense>
+    </AuthShell>
   );
 }

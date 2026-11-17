@@ -1,34 +1,69 @@
 import Link from "next/link";
-import { SiteHeader } from "@/components/site-header";
+import { Check, Sparkles } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+const included = [
+  "50 credits every month",
+  "Files up to 10 MB and 25 pages",
+  "Core PDF edit tools",
+  "Conversion, OCR, and thumbnails",
+  "Mock AI summaries, Q&A, and extraction with page citations",
+  "Background jobs, downloads, and usage ledger",
+  "Account isolation and automatic file expiry",
+];
 
 export default function PricingPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl px-4 py-10">
-        <h1 className="font-heading text-4xl">Pricing</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
-          Every account is on the Free plan. There is no paid Pro or Business checkout.
-        </p>
-        <div className="mt-8 max-w-md">
-          <Card className="p-2">
-            <CardHeader>
-              <CardTitle>Free</CardTitle>
-              <CardDescription>50 credits / month</CardDescription>
-            </CardHeader>
-            <div className="space-y-3 px-6 pb-6 text-sm">
-              <p>10 MB · 25 pages</p>
-              <p className="text-muted-foreground">
-                Core PDF tools, conversion, OCR, and the mock AI assistant. No card required.
+      <main className="relative isolate flex-1 overflow-hidden">
+        <div className="bg-mesh pointer-events-none absolute inset-0 -z-10" />
+        <div className="mx-auto w-full max-w-6xl px-4 py-12 lg:py-16">
+          <PageHeader
+            eyebrow="Pricing"
+            title="Start free. Stay because the tools work."
+            description="Every account is on the Free plan. There is no paid Pro or Business checkout — the workspace you try today is the product."
+          />
+
+          <div className="mt-12 grid items-start gap-6 lg:grid-cols-[minmax(0,28rem)_1fr]">
+            <article className="relative overflow-hidden rounded-3xl bg-card p-6 shadow-glow ring-2 ring-primary/25 sm:p-8">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
+                <Sparkles className="size-3.5" />
+                Current plan
+              </span>
+              <h2 className="mt-5 font-heading text-4xl">Free</h2>
+              <p className="mt-2 text-muted-foreground">50 credits / month</p>
+              <p className="mt-6 font-heading text-5xl tracking-tight">
+                $0
+                <span className="ml-2 text-lg font-sans text-muted-foreground">forever, for now</span>
               </p>
-              <Link className={buttonVariants()} href="/register">
+              <Link className={`${buttonVariants({ size: "xl", className: "mt-8 w-full" })}`} href="/register">
                 Create a free account
               </Link>
+              <p className="mt-3 text-center text-xs text-muted-foreground">No card. Verification email uses the configured adapter.</p>
+            </article>
+
+            <div className="rounded-3xl bg-card/80 p-6 ring-1 ring-foreground/10 sm:p-8">
+              <h3 className="font-heading text-2xl">What you get on day one</h3>
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+                {included.map((item) => (
+                  <li key={item} className="flex items-start gap-3 text-sm">
+                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+                      <Check className="size-3.5" />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 rounded-2xl bg-muted/70 p-4 text-sm text-muted-foreground">
+                Paid tiers are not for sale yet. When they open, existing Free accounts keep their files, jobs, and
+                credits ledger.
+              </div>
             </div>
-          </Card>
+          </div>
         </div>
       </main>
       <SiteFooter />

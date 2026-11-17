@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { FileDrop } from "@/components/file-drop";
+import { StatusBadge } from "@/components/status-badge";
 import { Auth, Docs, Jobs, type JobRecord } from "@/lib/api";
 import { type ToolDefinition } from "@/lib/tools";
 
@@ -191,23 +192,27 @@ export function ToolWorkspace({ tool, available = true, unavailableReason, credi
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={run} disabled={busy || !available}>
+          <Button size="lg" onClick={run} disabled={busy || !available}>
             {busy ? "Working…" : `Run ${tool.name}`}
           </Button>
           {typeof credits === "number" && (
-            <span className="text-sm text-muted-foreground">{credits} credit{credits === 1 ? "" : "s"} reserved for this operation</span>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+              {credits} credit{credits === 1 ? "" : "s"} reserved
+            </span>
           )}
-          <Link className="text-sm text-primary underline" href="/login">
+          <Link className="text-sm text-muted-foreground hover:text-primary" href="/login">
             Sign in required
           </Link>
         </div>
       </div>
-      <aside className="space-y-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
-        <h2 className="font-heading text-lg">Job status</h2>
+      <aside className="space-y-4 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/10">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-heading text-lg">Job status</h2>
+          {job && <StatusBadge status={job.status} />}
+        </div>
         {!job && <p className="text-sm text-muted-foreground">Results appear here. Original uploads are never overwritten.</p>}
         {job && (
           <div className="space-y-3 text-sm">
-            <p className="capitalize">{job.status}</p>
             {job.status === "queued" && (
               <p className="text-muted-foreground">
                 Waiting for a processor. On Free Render the API runs jobs itself after this update. Refresh this page if
@@ -217,7 +222,11 @@ export function ToolWorkspace({ tool, available = true, unavailableReason, credi
             <Progress value={job.progress} />
             {job.error_message && <p className="text-destructive">{job.error_message}</p>}
             {job.result_document_ids.map((id) => (
-              <a key={id} className="block text-primary underline" href={Docs.downloadUrl(id)}>
+              <a
+                key={id}
+                className="flex h-10 items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                href={Docs.downloadUrl(id)}
+              >
                 Download result
               </a>
             ))}
@@ -243,7 +252,7 @@ export function ToolWorkspace({ tool, available = true, unavailableReason, credi
                 </AlertDescription>
               </Alert>
             )}
-            <Link className="text-primary underline" href={`/app/jobs/${job.id}`}>
+            <Link className="text-sm text-primary hover:underline" href={`/app/jobs/${job.id}`}>
               Open in job history
             </Link>
           </div>

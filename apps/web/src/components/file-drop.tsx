@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { FileText, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -21,6 +22,10 @@ export function FileDrop({ accept, multiple = false, files, onChange, hint }: Pr
     onChange(multiple ? [...files, ...next] : next.slice(0, 1));
   }
 
+  function remove(index: number) {
+    onChange(files.filter((_, item) => item !== index));
+  }
+
   return (
     <div
       onDragOver={(event) => {
@@ -33,12 +38,15 @@ export function FileDrop({ accept, multiple = false, files, onChange, hint }: Pr
         setActive(false);
         add(event.dataTransfer.files);
       }}
-      className={`rounded-xl border-2 border-dashed p-6 text-center transition ${
-        active ? "border-primary bg-primary/5" : "border-border bg-card"
+      className={`rounded-3xl border-2 border-dashed p-6 text-center transition ${
+        active ? "border-primary bg-primary/8 shadow-glow" : "border-border bg-card/80"
       }`}
     >
-      <p className="font-medium">Drop files here</p>
-      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <UploadCloud className="size-5" />
+      </span>
+      <p className="mt-3 font-medium">Drop files here</p>
+      <p className="mt-1 text-sm text-pretty text-muted-foreground">{hint}</p>
       <input
         ref={inputRef}
         className="sr-only"
@@ -51,10 +59,26 @@ export function FileDrop({ accept, multiple = false, files, onChange, hint }: Pr
         Choose files
       </Button>
       {files.length > 0 && (
-        <ul className="mt-4 space-y-1 text-left text-sm">
-          {files.map((file) => (
-            <li key={`${file.name}-${file.size}`} className="rounded-md bg-muted px-3 py-2">
-              {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB
+        <ul className="mt-4 space-y-2 text-left text-sm">
+          {files.map((file, index) => (
+            <li
+              key={`${file.name}-${file.size}-${index}`}
+              className="flex items-center justify-between gap-3 rounded-xl bg-muted/80 px-3 py-2"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <FileText className="size-4 shrink-0 text-primary" />
+                <span className="truncate">
+                  {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB
+                </span>
+              </span>
+              <button
+                type="button"
+                className="rounded-md p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => remove(index)}
+              >
+                <X className="size-4" />
+              </button>
             </li>
           ))}
         </ul>

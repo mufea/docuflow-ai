@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Auth, type User } from "@/lib/api";
 
 export default function AccountPage() {
@@ -19,13 +20,16 @@ export default function AccountPage() {
     });
   }, []);
 
-  if (!user) return <p>Loading account…</p>;
+  if (!user) return <p className="text-muted-foreground">Loading account…</p>;
 
   return (
     <div className="max-w-lg space-y-6">
-      <h1 className="font-heading text-3xl">Account</h1>
+      <div>
+        <h1 className="font-heading text-3xl tracking-tight">Account</h1>
+        <p className="text-sm text-muted-foreground">Profile, plan, and deletion. Files leave with the account.</p>
+      </div>
       <form
-        className="grid gap-3"
+        className="grid gap-3 rounded-3xl bg-card p-5 ring-1 ring-foreground/10"
         onSubmit={async (event) => {
           event.preventDefault();
           setUser(await Auth.updateName(name));
@@ -33,9 +37,15 @@ export default function AccountPage() {
       >
         <label className="grid gap-1.5">
           <Label htmlFor="name">Name</Label>
-          <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+          <Input id="name" className="h-11" value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        <p className="text-sm text-muted-foreground">{user.email} · {user.plan_slug} · {user.email_verified ? "verified" : "verification pending"}</p>
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="secondary">{user.email}</Badge>
+          <Badge variant="outline">{user.plan_slug}</Badge>
+          <Badge variant={user.email_verified ? "secondary" : "outline"}>
+            {user.email_verified ? "verified" : "verification pending"}
+          </Badge>
+        </div>
         <Button type="submit">Save profile</Button>
       </form>
       <Button
