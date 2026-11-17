@@ -84,6 +84,7 @@ export const Auth = {
 
 export const Docs = {
   list: () => api<DocumentRecord[]>("/v1/documents"),
+  get: (id: string) => api<DocumentRecord>(`/v1/documents/${id}`),
   upload: async (file: File) => {
     const body = new FormData();
     body.append("file", file);

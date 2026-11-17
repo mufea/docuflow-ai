@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ToolWorkspace } from "@/components/tool-workspace";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { TOOL_GROUP_META, ToolIcon } from "@/lib/tool-visuals";
 import { toolBySlug } from "@/lib/tools";
 
@@ -28,6 +30,9 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             </div>
             <h1 className="mt-3 font-heading text-4xl tracking-tight">{tool.name}</h1>
             <p className="mt-2 max-w-2xl text-muted-foreground">{tool.description}</p>
+            <Link className={`${buttonVariants({ variant: "secondary", className: "mt-4" })}`} href={`/app/workspace?tool=${tool.slug}`}>
+              Open in PDF workspace
+            </Link>
           </div>
         </div>
         <div className="mt-8">

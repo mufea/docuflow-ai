@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { FileText, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatByteSize } from "@/lib/download";
 
 type Props = {
   accept: string;
@@ -68,7 +69,7 @@ export function FileDrop({ accept, multiple = false, files, onChange, hint }: Pr
               <span className="flex min-w-0 items-center gap-2">
                 <FileText className="size-4 shrink-0 text-primary" />
                 <span className="truncate">
-                  {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB
+                  {file.name} · {formatByteSize(file.size)}
                 </span>
               </span>
               <button

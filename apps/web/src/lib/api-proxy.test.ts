@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   apiOriginFromEnv,
   INVALID_HOST_MESSAGE,
+  isBinaryContentType,
   isLocalPlaceholder,
   isSelfProxy,
   messageForNonJsonBody,
@@ -46,5 +47,14 @@ describe("api proxy helpers", () => {
 
   it("keeps a sanitized preview for other plain-text bodies", () => {
     expect(messageForNonJsonBody("Service Unavailable", 502, "text/plain")).toMatch(/Service Unavailable/);
+  });
+
+  it("treats PDF and Office downloads as binary", () => {
+    expect(isBinaryContentType("application/pdf")).toBe(true);
+    expect(
+      isBinaryContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ).toBe(true);
+    expect(isBinaryContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe(true);
+    expect(isBinaryContentType("application/json")).toBe(false);
   });
 });

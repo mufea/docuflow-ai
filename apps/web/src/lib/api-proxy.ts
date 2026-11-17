@@ -44,6 +44,10 @@ export function isBinaryContentType(contentType: string): boolean {
     type.includes("application/pdf") ||
     type.includes("application/zip") ||
     type.includes("octet-stream") ||
+    type.includes("officedocument") ||
+    type.includes("msword") ||
+    type.includes("spreadsheet") ||
+    type.includes("ms-excel") ||
     type.startsWith("image/") ||
     type.startsWith("audio/") ||
     type.startsWith("video/")
