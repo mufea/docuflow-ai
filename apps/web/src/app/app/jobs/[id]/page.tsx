@@ -2,10 +2,9 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Docs, Jobs, type JobRecord } from "@/lib/api";
+import { Jobs, type JobRecord } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { StatusBadge } from "@/components/status-badge";
+import { JobResultPanel } from "@/components/job-result-panel";
 import { labelForOperation } from "@/lib/tool-visuals";
 
 export default function JobDetailPage() {
@@ -40,14 +39,8 @@ export default function JobDetailPage() {
           <h1 className="font-heading text-3xl tracking-tight">{labelForOperation(job.operation)}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{job.id}</p>
         </div>
-        <StatusBadge status={job.status} />
-      </div>
-      <div className="rounded-3xl bg-card p-5 ring-1 ring-foreground/10">
-        <Progress value={job.progress} />
-        {job.error_message && <p className="mt-3 text-destructive">{job.error_message}</p>}
         {job.status === "queued" && (
           <Button
-            className="mt-4"
             variant="outline"
             onClick={async () => {
               setJob(await Jobs.cancel(job.id));
@@ -56,23 +49,8 @@ export default function JobDetailPage() {
             Cancel
           </Button>
         )}
-        <div className="mt-4 space-y-2">
-          {job.result_document_ids.map((id) => (
-            <a
-              key={id}
-              className="flex h-10 items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
-              href={Docs.downloadUrl(id)}
-            >
-              Download result
-            </a>
-          ))}
-        </div>
       </div>
-      {typeof job.result_payload.text === "string" && (
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-3xl bg-card p-4 text-sm ring-1 ring-foreground/10">
-          {job.result_payload.text}
-        </pre>
-      )}
+      <JobResultPanel job={job} />
     </div>
   );
 }

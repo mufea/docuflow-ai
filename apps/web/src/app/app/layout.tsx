@@ -36,10 +36,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    Auth.me()
-      .then(setUser)
-      .catch(() => router.push("/login"));
-  }, [router]);
+    function refresh() {
+      Auth.me()
+        .then(setUser)
+        .catch(() => router.push("/login"));
+    }
+    refresh();
+    window.addEventListener("docuflow:credits", refresh);
+    return () => window.removeEventListener("docuflow:credits", refresh);
+  }, [router, pathname]);
 
   if (!user) {
     return (

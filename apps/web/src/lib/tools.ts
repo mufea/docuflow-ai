@@ -29,6 +29,43 @@ export const TOOLS: ToolDefinition[] = [
   { slug: "extract_structured", name: "Extract data", description: "Pull structured fields from document text.", href: "/tools/extract_structured", group: "ai", inputs: "pdf" },
 ];
 
+export const OPERATION_CREDITS: Record<string, number> = {
+  merge: 1,
+  split: 1,
+  extract: 1,
+  reorder: 1,
+  rotate: 1,
+  delete_pages: 1,
+  compress: 2,
+  images_to_pdf: 1,
+  pdf_to_images: 2,
+  extract_text: 1,
+  protect: 1,
+  unlock: 1,
+  thumbnails: 1,
+  pdf_to_docx: 6,
+  pdf_to_xlsx: 6,
+  docx_to_pdf: 6,
+  ocr: 8,
+  summarize: 10,
+  ask: 8,
+  extract_structured: 12,
+};
+
 export function toolBySlug(slug: string) {
   return TOOLS.find((tool) => tool.slug === slug);
+}
+
+export function creditsFor(slug: string) {
+  return OPERATION_CREDITS[slug] ?? 1;
+}
+
+export function documentMatchesTool(
+  kind: string,
+  contentType: string,
+  inputs: ToolDefinition["inputs"],
+): boolean {
+  if (inputs === "image+") return kind === "image" || contentType.startsWith("image/");
+  if (inputs === "docx") return kind === "docx" || contentType.includes("wordprocessingml");
+  return kind === "pdf" || contentType.includes("pdf");
 }
