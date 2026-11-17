@@ -14,7 +14,10 @@ export default function UsagePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-heading text-3xl">Usage and credits</h1>
+      <div>
+        <h1 className="font-heading text-3xl tracking-tight">Usage and credits</h1>
+        <p className="text-sm text-muted-foreground">Integer ledger of reservations, settlements, and refunds.</p>
+      </div>
       {usage && (
         <div className="grid gap-3 md:grid-cols-3">
           <Stat label="Available" value={String(usage.available)} />
@@ -22,33 +25,42 @@ export default function UsagePage() {
           <Stat label="Used this period" value={String(usage.period_used)} />
         </div>
       )}
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th className="py-2">Type</th>
-            <th>Amount</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ledger.map((row) => (
-            <tr key={String(row.id)} className="border-t">
-              <td className="py-2">{String(row.entry_type)}</td>
-              <td>{String(row.amount)}</td>
-              <td>{String(row.description)}</td>
+      <div className="overflow-x-auto rounded-3xl bg-card ring-1 ring-foreground/10">
+        <table className="w-full min-w-[32rem] text-sm">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="px-4 py-3">Type</th>
+              <th>Amount</th>
+              <th>Description</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {ledger.map((row) => (
+              <tr key={String(row.id)} className="border-t">
+                <td className="px-4 py-3">{String(row.entry_type)}</td>
+                <td>{String(row.amount)}</td>
+                <td className="pr-4">{String(row.description)}</td>
+              </tr>
+            ))}
+            {ledger.length === 0 && (
+              <tr>
+                <td className="px-4 py-8 text-muted-foreground" colSpan={3}>
+                  No ledger entries yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+    <div className="rounded-3xl bg-card p-5 ring-1 ring-foreground/10">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="font-heading text-2xl">{value}</p>
+      <p className="font-heading text-3xl tracking-tight">{value}</p>
     </div>
   );
 }

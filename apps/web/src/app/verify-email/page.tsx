@@ -1,39 +1,48 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
+import { AuthShell } from "@/components/auth-shell";
+import { buttonVariants } from "@/components/ui/button";
 import { Auth } from "@/lib/api";
 
 function Verify() {
   const params = useSearchParams();
   const token = params.get("token") || "";
   const [message, setMessage] = useState(token ? "Confirming…" : "Missing verification token.");
+  const [ok, setOk] = useState(false);
 
   useEffect(() => {
     if (!token) {
       return;
     }
     Auth.verify(token)
-      .then(() => setMessage("Email verified. You can return to the dashboard."))
+      .then(() => {
+        setOk(true);
+        setMessage("Email verified. You can return to the dashboard.");
+      })
       .catch((error) => setMessage(error instanceof Error ? error.message : "Verification failed"));
   }, [token]);
 
-  return <p className="mt-4">{message}</p>;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">{message}</p>
+      {ok && (
+        <Link className={buttonVariants({ size: "lg", className: "w-full" })} href="/app">
+          Open dashboard
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export default function VerifyEmailPage() {
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto w-full max-w-md px-4 py-16">
-        <h1 className="font-heading text-3xl">Email verification</h1>
-        <Suspense>
-          <Verify />
-        </Suspense>
-      </main>
-      <SiteFooter />
-    </>
+    <AuthShell title="Email verification">
+      <Suspense>
+        <Verify />
+      </Suspense>
+    </AuthShell>
   );
 }

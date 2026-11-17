@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Jobs, type JobRecord } from "@/lib/api";
+import { StatusBadge } from "@/components/status-badge";
+import { buttonVariants } from "@/components/ui/button";
+import { labelForOperation } from "@/lib/tool-visuals";
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
@@ -18,21 +21,36 @@ export default function JobsPage() {
 
   return (
     <div>
-      <h1 className="font-heading text-3xl">Job history</h1>
-      <ul className="mt-4 divide-y rounded-xl bg-card ring-1 ring-foreground/10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-heading text-3xl tracking-tight">Job history</h1>
+          <p className="text-sm text-muted-foreground">Every processing run stays here with its status and download.</p>
+        </div>
+        <Link className={buttonVariants()} href="/app/workspace">
+          New job
+        </Link>
+      </div>
+      <ul className="mt-4 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
         {jobs.map((job) => (
-          <li key={job.id} className="grid gap-1 px-4 py-3 md:grid-cols-[1fr_auto_auto] md:items-center">
-            <div>
-              <p className="font-medium">{job.operation}</p>
-              <p className="text-sm text-muted-foreground">{job.id}</p>
+          <li key={job.id} className="grid gap-2 px-4 py-3 md:grid-cols-[1fr_auto_auto] md:items-center">
+            <div className="min-w-0">
+              <p className="font-medium">{labelForOperation(job.operation)}</p>
+              <p className="truncate text-sm text-muted-foreground">{job.id}</p>
             </div>
-            <span className="capitalize">{job.status}</span>
-            <Link className="text-primary underline" href={`/app/jobs/${job.id}`}>
+            <StatusBadge status={job.status} />
+            <Link className="text-sm text-primary hover:underline" href={`/app/jobs/${job.id}`}>
               Details
             </Link>
           </li>
         ))}
-        {jobs.length === 0 && <li className="px-4 py-8 text-muted-foreground">No processing jobs yet.</li>}
+        {jobs.length === 0 && (
+          <li className="px-4 py-10 text-center text-muted-foreground">
+            No processing jobs yet.{" "}
+            <Link className="text-primary hover:underline" href="/tools">
+              Choose a tool
+            </Link>
+          </li>
+        )}
       </ul>
     </div>
   );
