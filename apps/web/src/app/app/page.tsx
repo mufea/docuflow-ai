@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { Docs, Jobs, type DocumentRecord, type JobRecord } from "@/lib/api";
+import { jobSubtitle } from "@/lib/job-summary";
 import { labelForOperation } from "@/lib/tool-visuals";
 
 export default function DashboardPage() {
@@ -70,7 +71,7 @@ export default function DashboardPage() {
             <li key={job.id} className="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 text-sm hover:bg-muted/60">
               <div className="min-w-0">
                 <p className="truncate font-medium">{labelForOperation(job.operation)}</p>
-                <p className="truncate text-xs text-muted-foreground">{job.id}</p>
+                <p className="truncate text-xs text-muted-foreground">{jobSubtitle(job, docs)}</p>
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <StatusBadge status={job.status} />
