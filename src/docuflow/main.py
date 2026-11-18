@@ -23,7 +23,7 @@ from docuflow.jobs.scheduler import CleanupScheduler
 from docuflow.logging import configure_logging
 from docuflow.security.hosts import host_is_allowed
 from docuflow.security.rate_limit import MemoryRateLimiter
-from docuflow.services.seed import seed_reference_data
+from docuflow.services.seed import ensure_operator_admins, seed_reference_data
 from docuflow.storage.factory import build_storage
 
 logger = logging.getLogger("docuflow.api")
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     session = factory()
     try:
         seed_reference_data(session)
+        ensure_operator_admins(session)
     finally:
         session.close()
 
