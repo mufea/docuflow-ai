@@ -1,5 +1,29 @@
 import type { DocumentRecord, JobRecord } from "./api";
 
+export function formatAdminJobStamp(
+  iso: string | null,
+  timeZone?: string,
+): { date: string; time: string } {
+  if (!iso) return { date: "Unknown date", time: "Unknown time" };
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { date: "Unknown date", time: "Unknown time" };
+  const zone = timeZone ? { timeZone } : {};
+  return {
+    date: new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      ...zone,
+    }).format(date),
+    time: new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      ...zone,
+    }).format(date),
+  };
+}
+
 export function formatJobWhen(iso: string | null, now = Date.now()): string {
   if (!iso) return "Time unknown";
   const date = new Date(iso);

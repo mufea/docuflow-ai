@@ -192,10 +192,20 @@ export const Meta = {
   tools: () => api<Record<string, unknown>>("/v1/meta/tools"),
 };
 
+export type AdminJob = {
+  id: string;
+  user_id: string;
+  user_email: string | null;
+  operation: string;
+  status: string;
+  error_code: string | null;
+  created_at: string | null;
+};
+
 export const Admin = {
   overview: () => api<Record<string, unknown>>("/v1/admin/overview"),
   users: () => api<Array<Record<string, unknown>>>("/v1/admin/users"),
-  jobs: () => api<Array<Record<string, unknown>>>("/v1/admin/jobs"),
+  jobs: () => api<AdminJob[]>("/v1/admin/jobs"),
   paymentSettings: () => api<PaymentSettings>("/v1/admin/payment-settings"),
   savePaymentSettings: (body: Omit<PaymentSettings, "paypal_api_configured">) =>
     api<PaymentSettings>("/v1/admin/payment-settings", { method: "PATCH", body: JSON.stringify(body) }),
