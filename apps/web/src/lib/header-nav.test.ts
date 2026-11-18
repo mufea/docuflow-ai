@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUEST_HEADER_LINKS, headerNavLinks } from "./header-nav";
+import { GUEST_HEADER_LINKS, SIGNED_IN_HEADER_LINKS, headerNavLinks } from "./header-nav";
 
 describe("header nav", () => {
   it("shows Tools, Pricing, and AI assistant only for guests", () => {
@@ -7,7 +7,8 @@ describe("header nav", () => {
     expect(headerNavLinks(false).map((link) => link.label)).toEqual(["Tools", "Pricing", "AI assistant"]);
   });
 
-  it("hides marketing links once the user is signed in", () => {
-    expect(headerNavLinks(true)).toEqual([]);
+  it("moves Editor into the header once the user is signed in", () => {
+    expect(headerNavLinks(true)).toEqual(SIGNED_IN_HEADER_LINKS);
+    expect(headerNavLinks(true).map((link) => link.label)).toEqual(["Editor"]);
   });
 });

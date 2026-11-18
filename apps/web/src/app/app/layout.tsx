@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   ListTodo,
   LogOut,
-  PenLine,
   Shield,
   Sparkles,
   UserRound,
@@ -23,7 +22,6 @@ import { cn } from "cn";
 
 const nav = [
   { href: "/app", label: "Overview", icon: LayoutDashboard },
-  { href: "/app/editor", label: "Editor", icon: PenLine },
   { href: "/app/workspace", label: "Workspace", icon: FolderOpen },
   { href: "/app/jobs", label: "Jobs", icon: ListTodo },
   { href: "/app/assistant", label: "AI assistant", icon: Sparkles },
