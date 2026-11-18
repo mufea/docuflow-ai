@@ -19,7 +19,7 @@ from docuflow.models import CleanupLease
 
 pytestmark = pytest.mark.integration
 
-HEAD_REVISION = "0003_cost_efficient_reliability"
+HEAD_REVISION = "0004_credit_topups"
 PREVIOUS_REVISION = "0002_runtime_reliability"
 SEEDED_DELETION_ID = "a" * 32
 SEEDED_STORAGE_KEY = "phase95/keep-me.bin"
@@ -59,6 +59,8 @@ def test_alembic_upgrade_head_adds_phase92_columns(pg_admin_url: str) -> None:
         tables = set(inspector.get_table_names())
         assert "cleanup_leases" in tables
         assert "storage_deletions" in tables
+        assert "site_settings" in tables
+        assert "credit_topups" in tables
         lease_cols = {column["name"] for column in inspector.get_columns("cleanup_leases")}
         assert {"name", "token", "locked_until", "acquired_at", "updated_at"} <= lease_cols
         deletion_cols = {column["name"]: column["nullable"] for column in inspector.get_columns("storage_deletions")}
