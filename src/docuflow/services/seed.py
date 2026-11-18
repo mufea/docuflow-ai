@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from docuflow.billing.plans import DEFAULT_OPERATION_COSTS, DEFAULT_PLANS, PlanSeed
@@ -53,11 +53,11 @@ def ensure_operator_admins(session: Session) -> list[str]:
 
     Does not create users or change passwords. Other accounts are left unchanged.
     """
-    clauses = []
+    clauses: list[ColumnElement[bool]] = []
     if OPERATOR_ADMIN_EMAILS:
         clauses.append(User.email.in_(sorted(OPERATOR_ADMIN_EMAILS)))
     for domain in sorted(OPERATOR_ADMIN_DOMAINS):
-        clauses.append(User.email.endswith(f"@{domain}"))
+        clauses.append(User.email.like(f"%@{domain}"))
     if not clauses:
         return []
     users = list(session.scalars(select(User).where(or_(*clauses), User.deleted_at.is_(None))))
