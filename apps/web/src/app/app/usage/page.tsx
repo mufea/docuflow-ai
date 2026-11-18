@@ -20,7 +20,9 @@ export default function UsagePage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-heading text-3xl tracking-tight">Usage and credits</h1>
-            <p className="text-sm text-muted-foreground">Integer ledger of reservations, settlements, and refunds.</p>
+            <p className="text-sm text-muted-foreground">
+              Integer ledger of reservations, settlements, refunds, and Starter, Plus, or Studio top-ups.
+            </p>
           </div>
           <Link className={buttonVariants()} href="/app/billing">
             Top up credits

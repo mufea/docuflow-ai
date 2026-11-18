@@ -82,7 +82,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Link href="/app/billing" className="mt-4 block rounded-2xl bg-primary/10 p-3 transition hover:bg-primary/15">
               <p className="text-xs text-primary">Free plan credits</p>
               <p className="font-heading text-3xl tracking-tight">{user.credits_available}</p>
-              <p className="mt-1 text-xs text-primary/80">Top up with PayPal or bank transfer</p>
+              <p className="mt-1 text-xs text-primary/80">Starter, Plus, or Studio · PayPal or bank transfer</p>
             </Link>
             <nav className="-mx-1 mt-4 flex gap-1 overflow-x-auto pb-1 md:grid md:gap-1 md:overflow-visible md:pb-0">
               {nav.map((item) => {

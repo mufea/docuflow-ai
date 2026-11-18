@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 
 const benefits = [
-  "50 monthly credits on the Free plan",
+  "50 monthly credits on Free, then Starter, Plus, or Studio packs",
   "Real merge, convert, OCR, and cited AI tools",
   "Files isolated per account and auto-expired",
   "No card required to start",
@@ -29,7 +29,8 @@ export function AuthShell({
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-primary">Start in a minute</p>
             <h2 className="mt-3 font-heading text-4xl leading-tight">A workspace for documents you actually need to finish.</h2>
             <p className="mt-4 text-muted-foreground">
-              Create a free account, drop a file, and run a real processing job. Credits refresh every month.
+              Create a free account, drop a file, and run a real processing job. Monthly credits refresh; buy a pack
+              when you need more.
             </p>
             <ul className="mt-8 space-y-3">
               {benefits.map((item) => (

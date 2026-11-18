@@ -26,7 +26,10 @@ export default function AccountPage() {
     <div className="max-w-lg space-y-6">
       <div>
         <h1 className="font-heading text-3xl tracking-tight">Account</h1>
-        <p className="text-sm text-muted-foreground">Profile, plan, and deletion. Files leave with the account.</p>
+        <p className="text-sm text-muted-foreground">
+          Profile, Free plan, and deletion. Buy Starter, Plus, or Studio credits from Billing. Files leave with the
+          account.
+        </p>
       </div>
       <form
         className="grid gap-3 rounded-3xl bg-card p-5 ring-1 ring-foreground/10"

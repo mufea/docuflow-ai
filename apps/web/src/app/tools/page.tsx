@@ -13,7 +13,7 @@ export default function ToolsPage() {
           <PageHeader
             eyebrow="Toolbox"
             title="Every tile submits a real job."
-            description="If an engine is missing on the server, the page says so instead of faking success. Sign in, drop a file, and download the result."
+            description="If an engine is missing on the server, the page says so instead of faking success. Sign in, drop a file, and download the result. Extra credits come from Starter, Plus, or Studio packs."
           />
           <div className="mt-10">
             <ToolCatalog />
