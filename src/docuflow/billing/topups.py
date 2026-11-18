@@ -75,9 +75,9 @@ def normalize_packages(raw: object) -> list[dict[str, Any]]:
         if len(name) < 2:
             raise ValidationError("Each package needs a name.")
         try:
-            credits = int(item.get("credits"))
-            usd_cents = int(item.get("usd_cents"))
-            idr = int(item.get("idr"))
+            credits = int(item.get("credits") or 0)
+            usd_cents = int(item.get("usd_cents") or 0)
+            idr = int(item.get("idr") or 0)
         except (TypeError, ValueError) as exc:
             raise ValidationError("Package credits and prices must be whole numbers.") from exc
         if credits < 1 or credits > 100_000:

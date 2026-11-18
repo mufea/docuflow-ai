@@ -114,7 +114,8 @@ class PayPalClient:
         unit = units[0] if units and isinstance(units[0], dict) else {}
         captures = ((unit.get("payments") or {}).get("captures") or []) if isinstance(unit, dict) else []
         capture = captures[0] if captures and isinstance(captures[0], dict) else {}
-        amount = capture.get("amount") if isinstance(capture.get("amount"), dict) else {}
+        raw_amount = capture.get("amount")
+        amount = raw_amount if isinstance(raw_amount, dict) else {}
         return PayPalCapture(
             id=str(data.get("id") or order_id),
             order_id=str(data.get("id") or order_id),
