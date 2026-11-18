@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { FileText, Play, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { FileText, PenLine, Play, Trash2 } from "lucide-react";
 import { FileDrop } from "@/components/file-drop";
 import { JobResultPanel } from "@/components/job-result-panel";
 import { ToolOptionFields } from "@/components/tool-option-fields";
@@ -153,12 +154,21 @@ export function PdfWorkspace({ initialTool = "merge" }: Props) {
         <div>
           <h1 className="font-heading text-3xl tracking-tight">PDF workspace</h1>
           <p className="text-muted-foreground">
-            Upload or pick a file, choose an edit, and download the finished document. You can keep processing the result without leaving this page.
+            Upload or pick a file, choose an edit, and download the finished document. Open the visual editor to mark up a PDF in the browser.
           </p>
         </div>
-        {typeof credits === "number" && (
-          <p className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{credits} credits available</p>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-muted"
+            href={validSelectedIds[0] ? `/app/editor?doc=${validSelectedIds[0]}` : "/app/editor"}
+          >
+            <PenLine className="size-4" />
+            Visual editor
+          </Link>
+          {typeof credits === "number" && (
+            <p className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{credits} credits available</p>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">

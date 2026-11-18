@@ -21,6 +21,12 @@ export function filenameFromDisposition(header: string | null, fallback: string)
   return fallback;
 }
 
+export function bytesToBlob(bytes: Uint8Array, type: string): Blob {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return new Blob([copy as unknown as BlobPart], { type });
+}
+
 export function triggerBlobDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

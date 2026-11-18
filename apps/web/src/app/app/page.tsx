@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, FileStack, FolderOpen, ListTodo } from "lucide-react";
+import { ArrowRight, FileStack, FolderOpen, ListTodo, PenLine } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
@@ -30,12 +30,18 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-heading text-3xl tracking-tight">Your workshop</h1>
-          <p className="text-muted-foreground">Edit PDFs in the workspace, then download the finished file. Recent jobs stay here.</p>
+          <p className="text-muted-foreground">Edit a PDF in the browser, or run a workspace job, then download the finished file.</p>
         </div>
-        <Link className={buttonVariants({ size: "lg" })} href="/app/workspace">
-          Open workspace
-          <ArrowRight />
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link className={buttonVariants({ size: "lg" })} href="/app/editor">
+            Open visual editor
+            <PenLine />
+          </Link>
+          <Link className={buttonVariants({ size: "lg", variant: "secondary" })} href="/app/workspace">
+            Open workspace
+            <ArrowRight />
+          </Link>
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard icon={ListTodo} value={jobs.length} label="Jobs in history" href="/app/jobs" />
