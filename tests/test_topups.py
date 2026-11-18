@@ -130,7 +130,7 @@ def test_bank_transfer_idr_from_admin_settings(client: TestClient) -> None:
     after = client.get("/v1/auth/me").json()["credits_available"]
     assert after == before + 50
     ledger = client.get("/v1/billing/ledger").json()
-    grants = [row for row in ledger if "Credit top-up" in row["description"]]
+    grants = [row for row in ledger["items"] if "Credit top-up" in row["description"]]
     assert len(grants) == 1
     assert grants[0]["amount"] == 50
 
