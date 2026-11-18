@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Jobs, type JobRecord } from "@/lib/api";
+import { Docs, Jobs, type DocumentRecord, type JobRecord } from "@/lib/api";
 import { StatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
+import { jobSubtitle } from "@/lib/job-summary";
 import { labelForOperation } from "@/lib/tool-visuals";
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
+  const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Jobs.list()
-      .then(setJobs)
+    Promise.all([Jobs.list(), Docs.list()])
+      .then(([jobRows, docRows]) => {
+        setJobs(jobRows);
+        setDocs(docRows);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load jobs"));
   }, []);
 
@@ -35,7 +40,7 @@ export default function JobsPage() {
           <li key={job.id} className="grid gap-2 px-4 py-3 md:grid-cols-[1fr_auto_auto] md:items-center">
             <div className="min-w-0">
               <p className="font-medium">{labelForOperation(job.operation)}</p>
-              <p className="truncate text-sm text-muted-foreground">{job.id}</p>
+              <p className="truncate text-sm text-muted-foreground">{jobSubtitle(job, docs)}</p>
             </div>
             <StatusBadge status={job.status} />
             <Link className="text-sm text-primary hover:underline" href={`/app/jobs/${job.id}`}>

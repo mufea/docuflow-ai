@@ -2,15 +2,23 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Jobs, type JobRecord } from "@/lib/api";
+import { Docs, Jobs, type DocumentRecord, type JobRecord } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { JobResultPanel } from "@/components/job-result-panel";
+import { jobSubtitle } from "@/lib/job-summary";
 import { labelForOperation } from "@/lib/tool-visuals";
 
 export default function JobDetailPage() {
   const params = useParams<{ id: string }>();
   const [job, setJob] = useState<JobRecord | null>(null);
+  const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Docs.list()
+      .then(setDocs)
+      .catch(() => setDocs([]));
+  }, []);
 
   useEffect(() => {
     let timer: number;
@@ -37,7 +45,7 @@ export default function JobDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-3xl tracking-tight">{labelForOperation(job.operation)}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{job.id}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{jobSubtitle(job, docs)}</p>
         </div>
         {job.status === "queued" && (
           <Button
