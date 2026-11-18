@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from docuflow.api.deps import get_db, require_admin
+from docuflow.api.deps import get_db, require_admin, require_admin_csrf
+from docuflow.api.schemas import PaymentSettingsUpdate, TopupReviewRequest
 from docuflow.billing.ledger import CreditService
+from docuflow.billing.topups import TopupService
 from docuflow.models import Job, OperationCost, Plan, User
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
@@ -103,3 +105,63 @@ def plans(admin: User = Depends(require_admin), db: Session = Depends(get_db)) -
         }
         for plan in db.scalars(select(Plan))
     ]
+
+
+def _topups(request: Request, db: Session) -> TopupService:
+    return TopupService(db, request.app.state.ctx.settings)
+
+
+@router.get("/payment-settings")
+def payment_settings(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+    service = _topups(request, db)
+    payload = service.get_payment_settings()
+    payload["paypal_api_configured"] = service.paypal.enabled
+    return payload
+
+
+@router.patch("/payment-settings")
+def update_payment_settings(
+    payload: PaymentSettingsUpdate,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    service = _topups(request, db)
+    saved = service.save_payment_settings(payload.model_dump(), admin=admin)
+    saved["paypal_api_configured"] = service.paypal.enabled
+    return saved
+
+
+@router.get("/topups")
+def admin_topups(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+    status: str | None = None,
+) -> list[dict]:
+    service = _topups(request, db)
+    return [service.serialize(row, include_user=True) for row in service.list_admin(status=status)]
+
+
+@router.post("/topups/{topup_id}/confirm")
+def confirm_topup(
+    topup_id: str,
+    payload: TopupReviewRequest,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    service = _topups(request, db)
+    return service.serialize(service.confirm(admin, topup_id, note=payload.note), include_user=True)
+
+
+@router.post("/topups/{topup_id}/reject")
+def reject_topup(
+    topup_id: str,
+    payload: TopupReviewRequest,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    service = _topups(request, db)
+    return service.serialize(service.reject(admin, topup_id, note=payload.note), include_user=True)

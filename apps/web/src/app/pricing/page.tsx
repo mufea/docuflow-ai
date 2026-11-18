@@ -59,9 +59,13 @@ export default function PricingPage() {
                 ))}
               </ul>
               <div className="mt-8 rounded-2xl bg-muted/70 p-4 text-sm text-muted-foreground">
-                Paid tiers are not for sale yet. When they open, existing Free accounts keep their files, jobs, and
-                credits ledger.
+                Paid Pro and Business are not for sale yet. Need more credits? Signed-in accounts can top up with
+                PayPal in USD or bank transfer in IDR from Billing. Bank account details come from the administrator
+                panel.
               </div>
+              <Link className={`${buttonVariants({ variant: "outline", className: "mt-4" })}`} href="/app/billing">
+                Top up credits
+              </Link>
             </div>
           </div>
         </div>

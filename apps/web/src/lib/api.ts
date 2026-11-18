@@ -106,10 +106,86 @@ export const Jobs = {
   cancel: (id: string) => api<JobRecord>(`/v1/jobs/${id}/cancel`, { method: "POST" }),
 };
 
+export type CreditPackage = {
+  id: string;
+  name: string;
+  credits: number;
+  usd_cents: number;
+  idr: number;
+};
+
+export type TopupCatalog = {
+  packages: CreditPackage[];
+  paypal: {
+    available: boolean;
+    currency: string;
+    mode: "checkout" | "manual" | "unavailable";
+    email: string;
+    me_link: string;
+  };
+  bank_transfer: {
+    available: boolean;
+    currency: string;
+    bank_name: string;
+    account_name: string;
+    account_number: string;
+    branch: string;
+    instructions: string;
+  };
+};
+
+export type CreditTopup = {
+  id: string;
+  package_id: string;
+  package_name: string;
+  credits: number;
+  method: string;
+  currency: string;
+  amount_minor: number;
+  reference: string;
+  status: string;
+  payer_note: string | null;
+  paypal_order_id: string | null;
+  payment: Record<string, unknown>;
+  review_note: string | null;
+  created_at: string | null;
+  paid_at: string | null;
+  user_id?: string;
+  user_email?: string;
+  user_name?: string;
+};
+
+export type PaymentSettings = {
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  branch: string;
+  instructions: string;
+  paypal_email: string;
+  paypal_me_link: string;
+  packages: CreditPackage[];
+  paypal_api_configured: boolean;
+};
+
 export const Billing = {
   plans: () => api<Array<Record<string, unknown>>>("/v1/billing/plans"),
   usage: () => api<Record<string, unknown>>("/v1/billing/usage"),
   ledger: () => api<Array<Record<string, unknown>>>("/v1/billing/ledger"),
+  catalog: () => api<TopupCatalog>("/v1/billing/topups/catalog"),
+  topups: () => api<CreditTopup[]>("/v1/billing/topups"),
+  createTopup: (body: { package_id: string; method: "paypal" | "bank_transfer" }) =>
+    api<CreditTopup>("/v1/billing/topups", { method: "POST", body: JSON.stringify(body) }),
+  submitTopup: (id: string, payer_note: string) =>
+    api<CreditTopup>(`/v1/billing/topups/${id}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ payer_note }),
+    }),
+  captureTopup: (id: string, paypal_order_id?: string | null) =>
+    api<CreditTopup>(`/v1/billing/topups/${id}/capture`, {
+      method: "POST",
+      body: JSON.stringify({ paypal_order_id: paypal_order_id || null }),
+    }),
+  cancelTopup: (id: string) => api<CreditTopup>(`/v1/billing/topups/${id}/cancel`, { method: "POST" }),
 };
 
 export const Meta = {
@@ -120,4 +196,13 @@ export const Admin = {
   overview: () => api<Record<string, unknown>>("/v1/admin/overview"),
   users: () => api<Array<Record<string, unknown>>>("/v1/admin/users"),
   jobs: () => api<Array<Record<string, unknown>>>("/v1/admin/jobs"),
+  paymentSettings: () => api<PaymentSettings>("/v1/admin/payment-settings"),
+  savePaymentSettings: (body: Omit<PaymentSettings, "paypal_api_configured">) =>
+    api<PaymentSettings>("/v1/admin/payment-settings", { method: "PATCH", body: JSON.stringify(body) }),
+  topups: (status?: string) =>
+    api<CreditTopup[]>(status ? `/v1/admin/topups?status=${encodeURIComponent(status)}` : "/v1/admin/topups"),
+  confirmTopup: (id: string, note = "") =>
+    api<CreditTopup>(`/v1/admin/topups/${id}/confirm`, { method: "POST", body: JSON.stringify({ note }) }),
+  rejectTopup: (id: string, note = "") =>
+    api<CreditTopup>(`/v1/admin/topups/${id}/reject`, { method: "POST", body: JSON.stringify({ note }) }),
 };

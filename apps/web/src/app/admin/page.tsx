@@ -1,25 +1,135 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { Admin } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Admin, type CreditPackage, type CreditTopup, type PaymentSettings } from "@/lib/api";
+import { formatTopupAmount } from "@/lib/money";
+
+const emptySettings: PaymentSettings = {
+  bank_name: "",
+  account_name: "",
+  account_number: "",
+  branch: "",
+  instructions: "",
+  paypal_email: "",
+  paypal_me_link: "",
+  packages: [],
+  paypal_api_configured: false,
+};
 
 export default function AdminPage() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const [users, setUsers] = useState<Array<Record<string, unknown>>>([]);
   const [jobs, setJobs] = useState<Array<Record<string, unknown>>>([]);
+  const [topups, setTopups] = useState<CreditTopup[]>([]);
+  const [settings, setSettings] = useState<PaymentSettings>(emptySettings);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState<string | null>(null);
 
-  useEffect(() => {
-    Promise.all([Admin.overview(), Admin.users(), Admin.jobs()])
-      .then(([o, u, j]) => {
+  function load() {
+    return Promise.all([Admin.overview(), Admin.users(), Admin.jobs(), Admin.paymentSettings(), Admin.topups()]).then(
+      ([o, u, j, s, t]) => {
         setOverview(o);
         setUsers(u);
         setJobs(j);
+        setSettings(s);
+        setTopups(Array.isArray(t) ? t : []);
+      },
+    );
+  }
+
+  useEffect(() => {
+    Promise.all([Admin.overview(), Admin.users(), Admin.jobs(), Admin.paymentSettings(), Admin.topups()])
+      .then(([o, u, j, s, t]) => {
+        setOverview(o);
+        setUsers(u);
+        setJobs(j);
+        setSettings(s);
+        setTopups(Array.isArray(t) ? t : []);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Admin access required"));
   }, []);
+
+  async function saveSettings() {
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await Admin.savePaymentSettings({
+        bank_name: settings.bank_name,
+        account_name: settings.account_name,
+        account_number: settings.account_number,
+        branch: settings.branch,
+        instructions: settings.instructions,
+        paypal_email: settings.paypal_email,
+        paypal_me_link: settings.paypal_me_link,
+        packages: settings.packages,
+      });
+      setSettings(saved);
+      toast.success("Payment settings saved");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save payment settings");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function review(id: string, action: "confirm" | "reject") {
+    setReviewBusy(`${action}:${id}`);
+    try {
+      if (action === "confirm") await Admin.confirmTopup(id, "admin confirm");
+      else await Admin.rejectTopup(id, "admin reject");
+      await load();
+      toast.success(action === "confirm" ? "Credits granted" : "Top-up rejected");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to review top-up");
+    } finally {
+      setReviewBusy(null);
+    }
+  }
+
+  function updateSetting<K extends keyof PaymentSettings>(key: K, value: PaymentSettings[K]) {
+    setSettings((current) => ({ ...current, [key]: value }));
+  }
+
+  function updatePackage(index: number, patch: Partial<CreditPackage>) {
+    setSettings((current) => ({
+      ...current,
+      packages: current.packages.map((pkg, i) => (i === index ? { ...pkg, ...patch } : pkg)),
+    }));
+  }
+
+  function addPackage() {
+    setSettings((current) => ({
+      ...current,
+      packages: [
+        ...current.packages,
+        {
+          id: `pack-${current.packages.length + 1}`,
+          name: "New pack",
+          credits: 100,
+          usd_cents: 999,
+          idr: 159000,
+        },
+      ],
+    }));
+  }
+
+  function removePackage(index: number) {
+    setSettings((current) => ({
+      ...current,
+      packages: current.packages.filter((_, i) => i !== index),
+    }));
+  }
+
+  const openTopups = topups.filter((row) => row.status === "pending" || row.status === "submitted");
 
   return (
     <>
@@ -34,6 +144,177 @@ export default function AdminPage() {
             <Stat label="Failed" value={String(overview.failed_jobs)} />
           </div>
         )}
+
+        <section className="mt-10 space-y-4">
+          <div>
+            <h2 className="font-heading text-xl">Payment settings</h2>
+            <p className="text-sm text-muted-foreground">
+              Bank details are shown to signed-in users as IDR transfer instructions. PayPal credit packs are always
+              billed in USD.
+            </p>
+          </div>
+          <div className="grid gap-6 rounded-3xl bg-card p-5 ring-1 ring-foreground/10 lg:grid-cols-2">
+            <fieldset className="space-y-3">
+              <legend className="font-medium">Bank transfer (IDR)</legend>
+              <Field label="Bank name" value={settings.bank_name} onChange={(value) => updateSetting("bank_name", value)} />
+              <Field
+                label="Account name"
+                value={settings.account_name}
+                onChange={(value) => updateSetting("account_name", value)}
+              />
+              <Field
+                label="Account number"
+                value={settings.account_number}
+                onChange={(value) => updateSetting("account_number", value)}
+              />
+              <Field label="Branch" value={settings.branch} onChange={(value) => updateSetting("branch", value)} />
+              <div className="space-y-1.5">
+                <Label htmlFor="bank-instructions">Transfer instructions</Label>
+                <Textarea
+                  id="bank-instructions"
+                  value={settings.instructions}
+                  onChange={(event) => updateSetting("instructions", event.target.value)}
+                  placeholder="Transfer the exact IDR amount and put the DF reference in the news field."
+                />
+              </div>
+            </fieldset>
+            <fieldset className="space-y-3">
+              <legend className="font-medium">PayPal (USD)</legend>
+              <Field
+                label="PayPal email"
+                value={settings.paypal_email}
+                onChange={(value) => updateSetting("paypal_email", value)}
+              />
+              <Field
+                label="PayPal.me link"
+                value={settings.paypal_me_link}
+                onChange={(value) => updateSetting("paypal_me_link", value)}
+              />
+              <p className="text-sm text-muted-foreground">
+                {settings.paypal_api_configured
+                  ? "PayPal Orders API keys are configured. Users are sent to PayPal checkout and credits are granted after capture."
+                  : "No PayPal API keys are set. Users pay the USD amount to this email or PayPal.me link, then an admin confirms the top-up."}
+              </p>
+            </fieldset>
+          </div>
+
+          <div className="space-y-3 rounded-3xl bg-card p-5 ring-1 ring-foreground/10">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-heading text-lg">Credit packages</h3>
+              <Button type="button" variant="outline" size="sm" onClick={addPackage}>
+                Add package
+              </Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[40rem] text-sm">
+                <thead>
+                  <tr className="text-left text-muted-foreground">
+                    <th className="pb-2">Id</th>
+                    <th>Name</th>
+                    <th>Credits</th>
+                    <th>USD cents</th>
+                    <th>IDR</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {settings.packages.map((pkg, index) => (
+                    <tr key={`${pkg.id}-${index}`}>
+                      <td className="pr-2 py-1">
+                        <Input value={pkg.id} onChange={(event) => updatePackage(index, { id: event.target.value })} />
+                      </td>
+                      <td className="pr-2">
+                        <Input value={pkg.name} onChange={(event) => updatePackage(index, { name: event.target.value })} />
+                      </td>
+                      <td className="pr-2">
+                        <Input
+                          type="number"
+                          value={pkg.credits}
+                          onChange={(event) => updatePackage(index, { credits: Number(event.target.value) })}
+                        />
+                      </td>
+                      <td className="pr-2">
+                        <Input
+                          type="number"
+                          value={pkg.usd_cents}
+                          onChange={(event) => updatePackage(index, { usd_cents: Number(event.target.value) })}
+                        />
+                      </td>
+                      <td className="pr-2">
+                        <Input
+                          type="number"
+                          value={pkg.idr}
+                          onChange={(event) => updatePackage(index, { idr: Number(event.target.value) })}
+                        />
+                      </td>
+                      <td>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => removePackage(index)}>
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Button disabled={saving} onClick={saveSettings}>
+              {saving ? "Saving…" : "Save payment settings"}
+            </Button>
+          </div>
+        </section>
+
+        <section className="mt-10">
+          <h2 className="font-heading text-xl">Credit top-ups</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Confirm a bank transfer or manual PayPal payment to grant credits. Checkout captures grant themselves.
+          </p>
+          <ul className="mt-3 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
+            {topups.map((row) => {
+              const open = row.status === "pending" || row.status === "submitted";
+              return (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <div>
+                    <p className="font-medium">
+                      {row.user_email} · {row.package_name} · {row.credits} credits
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {row.method === "paypal" ? "PayPal USD" : "Bank IDR"} · {formatTopupAmount(row.currency, row.amount_minor)} ·{" "}
+                      {row.reference}
+                      {row.payer_note ? ` · ${row.payer_note}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={open ? "secondary" : row.status === "paid" ? "default" : "destructive"}>{row.status}</Badge>
+                    {open && (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={reviewBusy !== null}
+                          onClick={() => review(row.id, "confirm")}
+                        >
+                          Confirm
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={reviewBusy !== null}
+                          onClick={() => review(row.id, "reject")}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+            {topups.length === 0 && <li className="px-4 py-8 text-sm text-muted-foreground">No top-up orders yet.</li>}
+          </ul>
+          {openTopups.length > 0 && (
+            <p className="mt-2 text-sm text-muted-foreground">{openTopups.length} waiting for review.</p>
+          )}
+        </section>
+
         <section className="mt-8">
           <h2 className="font-heading text-xl">Users</h2>
           <ul className="mt-2 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
@@ -65,6 +346,16 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div className="rounded-3xl bg-card p-5 ring-1 ring-foreground/10">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="font-heading text-3xl">{value}</p>
+    </div>
+  );
+}
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const id = label.toLowerCase().replace(/\s+/g, "-");
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

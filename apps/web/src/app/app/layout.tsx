@@ -81,10 +81,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="rounded-3xl bg-card p-4 ring-1 ring-foreground/10 md:sticky md:top-24">
             <p className="text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-            <div className="mt-4 rounded-2xl bg-primary/10 p-3">
+            <Link href="/app/billing" className="mt-4 block rounded-2xl bg-primary/10 p-3 transition hover:bg-primary/15">
               <p className="text-xs text-primary">Free plan credits</p>
               <p className="font-heading text-3xl tracking-tight">{user.credits_available}</p>
-            </div>
+              <p className="mt-1 text-xs text-primary/80">Top up with PayPal or bank transfer</p>
+            </Link>
             <nav className="-mx-1 mt-4 flex gap-1 overflow-x-auto pb-1 md:grid md:gap-1 md:overflow-visible md:pb-0">
               {nav.map((item) => {
                 const active = pathname === item.href || (item.href !== "/app" && pathname.startsWith(item.href));
