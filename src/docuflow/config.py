@@ -117,6 +117,9 @@ class Settings(BaseSettings):
     midtrans_server_key: SecretStr | None = Field(default=None, alias="MIDTRANS_SERVER_KEY")
     midtrans_client_key: str | None = Field(default=None, alias="MIDTRANS_CLIENT_KEY")
     midtrans_is_production: bool = Field(default=False, alias="MIDTRANS_IS_PRODUCTION")
+    paypal_client_id: str | None = Field(default=None, alias="PAYPAL_CLIENT_ID")
+    paypal_client_secret: SecretStr | None = Field(default=None, alias="PAYPAL_CLIENT_SECRET")
+    paypal_mode: Literal["sandbox", "live"] = Field(default="sandbox", alias="PAYPAL_MODE")
 
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     log_json: bool = Field(default=False, alias="LOG_JSON")

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import { Billing } from "@/lib/api";
 
 export default function UsagePage() {
@@ -15,8 +17,15 @@ export default function UsagePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-heading text-3xl tracking-tight">Usage and credits</h1>
-        <p className="text-sm text-muted-foreground">Integer ledger of reservations, settlements, and refunds.</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-heading text-3xl tracking-tight">Usage and credits</h1>
+            <p className="text-sm text-muted-foreground">Integer ledger of reservations, settlements, and refunds.</p>
+          </div>
+          <Link className={buttonVariants()} href="/app/billing">
+            Top up credits
+          </Link>
+        </div>
       </div>
       {usage && (
         <div className="grid gap-3 md:grid-cols-3">

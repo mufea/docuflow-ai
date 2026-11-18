@@ -20,7 +20,7 @@ uv run pytest -q -m "not integration"
 These cover credit refund transactions, cleanup leases, storage deletion
 claims, retry recovery, concurrent processing, and Alembic migrations
 including upgrade from `0002_runtime_reliability` to
-`0003_cost_efficient_reliability` with existing rows intact. They must not
+`0004_credit_topups` with existing rows intact. They must not
 use the production database. Downgrade is only exercised against disposable
 local databases.
 

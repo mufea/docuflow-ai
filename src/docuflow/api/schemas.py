@@ -98,3 +98,31 @@ class LedgerOut(BaseModel):
     description: str
     job_id: str | None
     created_at: datetime | None = None
+
+
+class TopupCreateRequest(BaseModel):
+    package_id: str = Field(min_length=2, max_length=40)
+    method: str = Field(min_length=3, max_length=32)
+
+
+class TopupNoteRequest(BaseModel):
+    payer_note: str = Field(default="", max_length=500)
+
+
+class TopupCaptureRequest(BaseModel):
+    paypal_order_id: str | None = Field(default=None, max_length=64)
+
+
+class TopupReviewRequest(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+
+class PaymentSettingsUpdate(BaseModel):
+    bank_name: str = Field(default="", max_length=120)
+    account_name: str = Field(default="", max_length=120)
+    account_number: str = Field(default="", max_length=64)
+    branch: str = Field(default="", max_length=120)
+    instructions: str = Field(default="", max_length=2000)
+    paypal_email: str = Field(default="", max_length=320)
+    paypal_me_link: str = Field(default="", max_length=300)
+    packages: list[dict[str, Any]]

@@ -90,3 +90,9 @@ def require_csrf(
     ):
         raise AuthorizationError("Invalid request origin.")
     return user
+
+
+def require_admin_csrf(user: User = Depends(require_csrf)) -> User:
+    if user.role != "admin":
+        raise AuthorizationError("Administrator access required.")
+    return user
