@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Admin, type CreditPackage, type CreditTopup, type PaymentSettings } from "@/lib/api";
+import { Admin, type AdminJob, type CreditPackage, type CreditTopup, type PaymentSettings } from "@/lib/api";
+import { formatAdminJobStamp } from "@/lib/job-summary";
 import { formatTopupAmount } from "@/lib/money";
 
 const emptySettings: PaymentSettings = {
@@ -27,7 +28,7 @@ const emptySettings: PaymentSettings = {
 export default function AdminPage() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const [users, setUsers] = useState<Array<Record<string, unknown>>>([]);
-  const [jobs, setJobs] = useState<Array<Record<string, unknown>>>([]);
+  const [jobs, setJobs] = useState<AdminJob[]>([]);
   const [topups, setTopups] = useState<CreditTopup[]>([]);
   const [settings, setSettings] = useState<PaymentSettings>(emptySettings);
   const [error, setError] = useState<string | null>(null);
@@ -327,12 +328,27 @@ export default function AdminPage() {
         </section>
         <section className="mt-8">
           <h2 className="font-heading text-xl">Jobs</h2>
-          <ul className="mt-2 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
-            {jobs.map((job) => (
-              <li key={String(job.id)} className="px-4 py-3 text-sm">
-                {String(job.operation)} · {String(job.status)} · {String(job.error_code || "ok")}
-              </li>
-            ))}
+          <p className="mt-1 text-sm text-muted-foreground">
+            Recent conversion jobs from every account. Use this list to see who ran each operation, when it ran, and
+            whether it failed. This is an operations log, not your personal job history.
+          </p>
+          <ul className="mt-3 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
+            {jobs.map((job) => {
+              const stamp = formatAdminJobStamp(job.created_at);
+              return (
+                <li key={job.id} className="px-4 py-3 text-sm">
+                  <p className="font-medium">
+                    {job.operation} · {job.status} · {job.error_code || "ok"}
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>User {job.user_email || "Unknown user"}</span>
+                    <span>Date {stamp.date}</span>
+                    <span>Time {stamp.time}</span>
+                  </p>
+                </li>
+              );
+            })}
+            {jobs.length === 0 && <li className="px-4 py-8 text-sm text-muted-foreground">No jobs yet.</li>}
           </ul>
         </section>
       </main>

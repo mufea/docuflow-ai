@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from docuflow.api.deps import get_db, require_admin, require_admin_csrf
 from docuflow.api.schemas import PaymentSettingsUpdate, TopupReviewRequest
@@ -49,16 +51,28 @@ def users(admin: User = Depends(require_admin), db: Session = Depends(get_db)) -
     ]
 
 
+def _iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.isoformat()
+
+
 @router.get("/jobs")
 def jobs(admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(Job).order_by(Job.created_at.desc()).limit(200))
+    rows = db.scalars(
+        select(Job).options(joinedload(Job.owner)).order_by(Job.created_at.desc()).limit(200)
+    ).unique()
     return [
         {
             "id": job.id,
             "user_id": job.user_id,
+            "user_email": job.owner.email if job.owner is not None else None,
             "operation": job.operation,
             "status": job.status,
             "error_code": job.error_code,
+            "created_at": _iso(job.created_at),
         }
         for job in rows
     ]

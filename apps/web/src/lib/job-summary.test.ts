@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentRecord, JobRecord } from "./api";
-import { filenamesForJob, formatJobWhen, jobSubtitle } from "./job-summary";
+import { filenamesForJob, formatAdminJobStamp, formatJobWhen, jobSubtitle } from "./job-summary";
 
 const now = Date.parse("2026-11-18T12:00:00.000Z");
 
@@ -49,6 +49,14 @@ const docs: DocumentRecord[] = [
 ];
 
 describe("job summary", () => {
+  it("formats admin job date and time in a fixed zone", () => {
+    expect(formatAdminJobStamp("2026-11-18T11:50:00.000Z", "UTC")).toEqual({
+      date: "18 Nov 2026",
+      time: "11:50",
+    });
+    expect(formatAdminJobStamp(null)).toEqual({ date: "Unknown date", time: "Unknown time" });
+  });
+
   it("formats relative times instead of raw ids", () => {
     expect(formatJobWhen("2026-11-18T11:59:50.000Z", now)).toBe("Just now");
     expect(formatJobWhen("2026-11-18T11:50:00.000Z", now)).toBe("10 min ago");
