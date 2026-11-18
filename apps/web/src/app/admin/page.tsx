@@ -13,6 +13,8 @@ import { Admin, type AdminJob, type CreditPackage, type CreditTopup, type Paymen
 import { formatAdminJobStamp } from "@/lib/job-summary";
 import { formatTopupAmount } from "@/lib/money";
 
+const JOBS_PAGE_SIZE = 20;
+
 const emptySettings: PaymentSettings = {
   bank_name: "",
   account_name: "",
@@ -29,35 +31,52 @@ export default function AdminPage() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const [users, setUsers] = useState<Array<Record<string, unknown>>>([]);
   const [jobs, setJobs] = useState<AdminJob[]>([]);
+  const [jobsPage, setJobsPage] = useState(1);
+  const [jobsTotal, setJobsTotal] = useState(0);
   const [topups, setTopups] = useState<CreditTopup[]>([]);
   const [settings, setSettings] = useState<PaymentSettings>(emptySettings);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reviewBusy, setReviewBusy] = useState<string | null>(null);
 
+  function applyJobsPage(result: { items: AdminJob[]; total: number; page: number }) {
+    setJobs(result.items);
+    setJobsTotal(result.total);
+    setJobsPage(result.page);
+  }
+
   function load() {
-    return Promise.all([Admin.overview(), Admin.users(), Admin.jobs(), Admin.paymentSettings(), Admin.topups()]).then(
-      ([o, u, j, s, t]) => {
-        setOverview(o);
-        setUsers(u);
-        setJobs(j);
-        setSettings(s);
-        setTopups(Array.isArray(t) ? t : []);
-      },
-    );
+    return Promise.all([
+      Admin.overview(),
+      Admin.users(),
+      Admin.jobs(jobsPage, JOBS_PAGE_SIZE),
+      Admin.paymentSettings(),
+      Admin.topups(),
+    ]).then(([o, u, j, s, t]) => {
+      setOverview(o);
+      setUsers(u);
+      applyJobsPage(j);
+      setSettings(s);
+      setTopups(Array.isArray(t) ? t : []);
+    });
   }
 
   useEffect(() => {
-    Promise.all([Admin.overview(), Admin.users(), Admin.jobs(), Admin.paymentSettings(), Admin.topups()])
-      .then(([o, u, j, s, t]) => {
+    Promise.all([Admin.overview(), Admin.users(), Admin.paymentSettings(), Admin.topups()])
+      .then(([o, u, s, t]) => {
         setOverview(o);
         setUsers(u);
-        setJobs(j);
         setSettings(s);
         setTopups(Array.isArray(t) ? t : []);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Admin access required"));
   }, []);
+
+  useEffect(() => {
+    Admin.jobs(jobsPage, JOBS_PAGE_SIZE)
+      .then(applyJobsPage)
+      .catch((err) => setError(err instanceof Error ? err.message : "Unable to load jobs"));
+  }, [jobsPage]);
 
   async function saveSettings() {
     setSaving(true);
@@ -150,12 +169,12 @@ export default function AdminPage() {
           <div>
             <h2 className="font-heading text-xl">Payment settings</h2>
             <p className="text-sm text-muted-foreground">
-              Bank details are shown to signed-in users as IDR transfer instructions. PayPal credit packs are always
-              billed in USD.
+              Bank details are shown to signed-in users as IDR transfer instructions. Credit pack USD prices are charged
+              through PayPal checkout from server keys.
             </p>
           </div>
-          <div className="grid gap-6 rounded-3xl bg-card p-5 ring-1 ring-foreground/10 lg:grid-cols-2">
-            <fieldset className="space-y-3">
+          <div className="rounded-3xl bg-card p-5 ring-1 ring-foreground/10">
+            <fieldset className="grid max-w-xl gap-3">
               <legend className="font-medium">Bank transfer (IDR)</legend>
               <Field label="Bank name" value={settings.bank_name} onChange={(value) => updateSetting("bank_name", value)} />
               <Field
@@ -178,24 +197,6 @@ export default function AdminPage() {
                   placeholder="Transfer the exact IDR amount and put the DF reference in the news field."
                 />
               </div>
-            </fieldset>
-            <fieldset className="space-y-3">
-              <legend className="font-medium">PayPal (USD)</legend>
-              <Field
-                label="PayPal email"
-                value={settings.paypal_email}
-                onChange={(value) => updateSetting("paypal_email", value)}
-              />
-              <Field
-                label="PayPal.me link"
-                value={settings.paypal_me_link}
-                onChange={(value) => updateSetting("paypal_me_link", value)}
-              />
-              <p className="text-sm text-muted-foreground">
-                {settings.paypal_api_configured
-                  ? "PayPal Orders API keys are configured. Users are sent to PayPal checkout and credits are granted after capture."
-                  : "No PayPal API keys are set. Users pay the USD amount to this email or PayPal.me link, then an admin confirms the top-up."}
-              </p>
             </fieldset>
           </div>
 
@@ -267,7 +268,7 @@ export default function AdminPage() {
         <section className="mt-10">
           <h2 className="font-heading text-xl">Credit top-ups</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Confirm a bank transfer or manual PayPal payment to grant credits. Checkout captures grant themselves.
+            Confirm a bank transfer to grant credits. PayPal checkout captures grant themselves.
           </p>
           <ul className="mt-3 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
             {topups.map((row) => {
@@ -350,6 +351,34 @@ export default function AdminPage() {
             })}
             {jobs.length === 0 && <li className="px-4 py-8 text-sm text-muted-foreground">No jobs yet.</li>}
           </ul>
+          {jobsTotal > 0 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                Showing {(jobsPage - 1) * JOBS_PAGE_SIZE + 1}–{Math.min(jobsPage * JOBS_PAGE_SIZE, jobsTotal)} of{" "}
+                {jobsTotal}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={jobsPage <= 1}
+                  onClick={() => setJobsPage((page) => Math.max(1, page - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={jobsPage * JOBS_PAGE_SIZE >= jobsTotal}
+                  onClick={() => setJobsPage((page) => page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </section>
       </main>
       <SiteFooter />

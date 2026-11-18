@@ -202,10 +202,18 @@ export type AdminJob = {
   created_at: string | null;
 };
 
+export type AdminJobsPage = {
+  items: AdminJob[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
 export const Admin = {
   overview: () => api<Record<string, unknown>>("/v1/admin/overview"),
   users: () => api<Array<Record<string, unknown>>>("/v1/admin/users"),
-  jobs: () => api<AdminJob[]>("/v1/admin/jobs"),
+  jobs: (page = 1, pageSize = 20) =>
+    api<AdminJobsPage>(`/v1/admin/jobs?page=${page}&page_size=${pageSize}`),
   paymentSettings: () => api<PaymentSettings>("/v1/admin/payment-settings"),
   savePaymentSettings: (body: Omit<PaymentSettings, "paypal_api_configured">) =>
     api<PaymentSettings>("/v1/admin/payment-settings", { method: "PATCH", body: JSON.stringify(body) }),
