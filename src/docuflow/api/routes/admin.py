@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
@@ -59,23 +59,39 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat()
 
 
+def _serialize_admin_job(job: Job) -> dict:
+    return {
+        "id": job.id,
+        "user_id": job.user_id,
+        "user_email": job.owner.email if job.owner is not None else None,
+        "operation": job.operation,
+        "status": job.status,
+        "error_code": job.error_code,
+        "created_at": _iso(job.created_at),
+    }
+
+
 @router.get("/jobs")
-def jobs(admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> list[dict]:
+def jobs(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    total = db.scalar(select(func.count()).select_from(Job)) or 0
     rows = db.scalars(
-        select(Job).options(joinedload(Job.owner)).order_by(Job.created_at.desc()).limit(200)
+        select(Job)
+        .options(joinedload(Job.owner))
+        .order_by(Job.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     ).unique()
-    return [
-        {
-            "id": job.id,
-            "user_id": job.user_id,
-            "user_email": job.owner.email if job.owner is not None else None,
-            "operation": job.operation,
-            "status": job.status,
-            "error_code": job.error_code,
-            "created_at": _iso(job.created_at),
-        }
-        for job in rows
-    ]
+    return {
+        "items": [_serialize_admin_job(job) for job in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 @router.post("/credits")
