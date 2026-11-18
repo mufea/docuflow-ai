@@ -33,7 +33,7 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to pick up jobs, credits, and files in your workspace."
+      subtitle="Sign in to pick up jobs, credit packs, and files in your workspace."
     >
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5">

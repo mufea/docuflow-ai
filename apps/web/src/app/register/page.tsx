@@ -35,7 +35,7 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Create your workspace"
-      subtitle="Free plan includes 50 credits each month. A verification email is sent through the configured adapter (console in development)."
+      subtitle="Free includes 50 credits each month. Buy Starter, Plus, or Studio packs from Billing when you need more."
     >
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5">

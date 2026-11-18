@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     template: "%s · DocuFlow AI",
   },
   description:
-    "Process PDFs with real merge, split, conversion, OCR, and cited AI analysis. Start free with monthly credits — files stay in your account.",
+    "Process PDFs with real merge, split, conversion, OCR, and cited AI analysis. Start free with monthly credits, then buy Starter, Plus, or Studio packs — files stay in your account.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

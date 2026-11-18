@@ -16,12 +16,14 @@ import { SiteHeader } from "@/components/site-header";
 import { ToolCard } from "@/components/tool-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CreditPackGrid } from "@/components/credit-pack-grid";
+import { FREE_PLAN, creditPackNames } from "@/lib/credit-packs";
 import { TOOLS } from "@/lib/tools";
 
 const stats = [
   { value: "19", label: "working PDF tools" },
-  { value: "50", label: "credits every month" },
-  { value: "0", label: "card required to start" },
+  { value: String(FREE_PLAN.monthlyCredits), label: "credits every month" },
+  { value: "3", label: "credit packs to buy" },
 ];
 
 const steps = [
@@ -61,14 +63,14 @@ const pillars = [
   {
     icon: Clock3,
     title: "Credits that make sense",
-    body: "Every account starts on Free with 50 credits a month. Usage is an integer ledger, not a surprise invoice.",
+    body: `Every account starts on Free with ${FREE_PLAN.monthlyCredits} credits a month. Buy ${creditPackNames()} packs when you need more — usage is an integer ledger, not a surprise invoice.`,
   },
 ];
 
 const faqs = [
   {
     q: "Do I need a credit card?",
-    a: "No. Create an account and you are on the Free plan with 50 credits each month.",
+    a: `No. Create an account and you are on Free with ${FREE_PLAN.monthlyCredits} credits each month.`,
   },
   {
     q: "Are the tools real or just UI?",
@@ -79,8 +81,8 @@ const faqs = [
     a: "They live in your account on object storage and expire automatically. Document bytes are not sent to an external AI vendor unless a live provider is enabled.",
   },
   {
-    q: "Can I upgrade to Pro?",
-    a: "Paid Pro and Business checkout is not available yet. The Free plan already includes the core PDF tools, conversion, OCR, and the mock assistant.",
+    q: "How do I buy more credits?",
+    a: `Stay on Free. Buy a ${creditPackNames()} pack from Billing with PayPal in USD or bank transfer in IDR. Credits are added after PayPal capture or after an administrator confirms the transfer.`,
   },
 ];
 
@@ -96,7 +98,7 @@ export default function HomePage() {
           <div>
             <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border bg-card/80 px-3 py-1 text-sm text-primary shadow-sm">
               <span className="size-1.5 rounded-full bg-primary" />
-              Free plan · 50 credits / month · no card
+              Free · {FREE_PLAN.monthlyCredits} credits / month · {creditPackNames()} packs
             </p>
             <h1 className="animate-fade-up anim-delay-100 mt-5 max-w-2xl font-heading text-4xl leading-[1.08] tracking-tight text-balance sm:text-5xl lg:text-6xl">
               Finish PDF work that other tools only preview.
@@ -207,10 +209,13 @@ export default function HomePage() {
         <section className="mx-auto w-full max-w-6xl px-4 pb-8">
           <div className="overflow-hidden rounded-3xl bg-primary px-6 py-10 text-primary-foreground shadow-glow sm:px-10 lg:flex lg:items-center lg:justify-between lg:gap-10">
             <div className="max-w-xl">
-              <p className="text-sm font-medium uppercase tracking-[0.18em] text-primary-foreground/70">Free plan</p>
-              <h2 className="mt-2 font-heading text-3xl tracking-tight md:text-4xl">50 credits. 10 MB. 25 pages. No checkout.</h2>
+              <p className="text-sm font-medium uppercase tracking-[0.18em] text-primary-foreground/70">Free, then credit packs</p>
+              <h2 className="mt-2 font-heading text-3xl tracking-tight md:text-4xl">
+                {FREE_PLAN.monthlyCredits} credits to start. {creditPackNames()} when you need more.
+              </h2>
               <p className="mt-3 text-primary-foreground/80">
-                Every account is on Free today. Paid Pro and Business are not for sale yet — start now and keep using the same tools.
+                Every account stays on Free. Buy extra credits from Billing with PayPal in USD or bank transfer in IDR —
+                the same PDF tools, conversion, OCR, and assistant.
               </p>
             </div>
             <div className="mt-6 flex flex-wrap gap-3 lg:mt-0">
@@ -218,9 +223,12 @@ export default function HomePage() {
                 Create a free account
               </Link>
               <Link className={buttonVariants({ size: "xl", variant: "outline", className: "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10" })} href="/pricing">
-                See plan details
+                See credit packs
               </Link>
             </div>
+          </div>
+          <div className="mt-8">
+            <CreditPackGrid />
           </div>
         </section>
 

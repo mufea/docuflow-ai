@@ -156,13 +156,13 @@ function BillingBody() {
       <div>
         <h1 className="font-heading text-3xl tracking-tight">Credits and billing</h1>
         <p className="text-muted-foreground">
-          Stay on Free. Buy extra credits with PayPal in USD or bank transfer in IDR.
+          Stay on Free. Buy Starter, Plus, or Studio packs with PayPal in USD or bank transfer in IDR.
         </p>
       </div>
       <Alert>
-        <AlertTitle>Free plan only</AlertTitle>
+        <AlertTitle>Credit packs</AlertTitle>
         <AlertDescription>
-          Paid Pro and Business checkout is still closed. Credit packs are added after PayPal capture or an
+          Starter (50), Plus (200), and Studio (500) credits are added after PayPal capture, or after an
           administrator confirms your bank transfer.
         </AlertDescription>
       </Alert>
