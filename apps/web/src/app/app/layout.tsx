@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ListTodo,
   LogOut,
+  PenLine,
   Shield,
   Sparkles,
   UserRound,
@@ -22,6 +23,7 @@ import { cn } from "cn";
 
 const nav = [
   { href: "/app", label: "Overview", icon: LayoutDashboard },
+  { href: "/app/editor", label: "Editor", icon: PenLine },
   { href: "/app/workspace", label: "Workspace", icon: FolderOpen },
   { href: "/app/jobs", label: "Jobs", icon: ListTodo },
   { href: "/app/assistant", label: "AI assistant", icon: Sparkles },
@@ -46,6 +48,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("docuflow:credits", refresh);
   }, [router, pathname]);
 
+  const editor = pathname.startsWith("/app/editor");
+
   if (!user) {
     return (
       <>
@@ -56,6 +60,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Skeleton className="h-72 rounded-3xl" />
           </div>
         </main>
+      </>
+    );
+  }
+
+  if (editor) {
+    return (
+      <>
+        <SiteHeader />
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </>
     );
   }
@@ -74,7 +87,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
             <nav className="-mx-1 mt-4 flex gap-1 overflow-x-auto pb-1 md:grid md:gap-1 md:overflow-visible md:pb-0">
               {nav.map((item) => {
-                const active = pathname === item.href;
+                const active = pathname === item.href || (item.href !== "/app" && pathname.startsWith(item.href));
                 const Icon = item.icon;
                 return (
                   <Link

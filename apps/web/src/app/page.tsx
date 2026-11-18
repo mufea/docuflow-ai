@@ -110,12 +110,12 @@ export default function HomePage() {
                 Start free
                 <ArrowRight />
               </Link>
-              <Link className={buttonVariants({ size: "xl", variant: "secondary" })} href="/tools">
-                Browse 19 tools
+              <Link className={buttonVariants({ size: "xl", variant: "secondary" })} href="/app/editor">
+                Edit a PDF in the browser
               </Link>
             </div>
             <ul className="animate-fade-up anim-delay-400 mt-8 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-              {["Content-validated uploads", "Background jobs with downloads", "Per-user file isolation", "Cited AI on extracted text"].map(
+              {["In-browser visual PDF editor", "Background jobs with downloads", "Per-user file isolation", "Cited AI on extracted text"].map(
                 (item) => (
                   <li key={item} className="flex items-center gap-2">
                     <Check className="size-4 text-primary" />

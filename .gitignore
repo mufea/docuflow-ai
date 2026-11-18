@@ -16,6 +16,7 @@ build/
 node_modules/
 .pnpm-store/
 apps/web/.next/
+apps/web/public/pdf.worker.min.mjs
 apps/web/out/
 *.tsbuildinfo
 next-env.d.ts
