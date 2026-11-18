@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from docuflow.api.deps import get_db, require_csrf, require_user
-from docuflow.api.schemas import LedgerOut, PlanOut, TopupCaptureRequest, TopupCreateRequest, TopupNoteRequest
+from docuflow.api.schemas import LedgerOut, LedgerPage, PlanOut, TopupCaptureRequest, TopupCreateRequest, TopupNoteRequest
 from docuflow.billing.ledger import CreditService
 from docuflow.billing.topups import TopupService
 from docuflow.models import CreditLedger, OperationCost, Plan, User
@@ -54,22 +54,38 @@ def usage(user: User = Depends(require_user), db: Session = Depends(get_db)) -> 
     }
 
 
-@router.get("/ledger", response_model=list[LedgerOut])
-def ledger(user: User = Depends(require_user), db: Session = Depends(get_db)) -> list[LedgerOut]:
+@router.get("/ledger", response_model=LedgerPage)
+def ledger(
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> LedgerPage:
+    owned = CreditLedger.user_id == user.id
+    total = db.scalar(select(func.count()).select_from(CreditLedger).where(owned)) or 0
     rows = db.scalars(
-        select(CreditLedger).where(CreditLedger.user_id == user.id).order_by(CreditLedger.created_at.desc()).limit(100)
+        select(CreditLedger)
+        .where(owned)
+        .order_by(CreditLedger.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     )
-    return [
-        LedgerOut(
-            id=row.id,
-            amount=row.amount,
-            entry_type=row.entry_type,
-            description=row.description,
-            job_id=row.job_id,
-            created_at=row.created_at,
-        )
-        for row in rows
-    ]
+    return LedgerPage(
+        items=[
+            LedgerOut(
+                id=row.id,
+                amount=row.amount,
+                entry_type=row.entry_type,
+                description=row.description,
+                job_id=row.job_id,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.post("/checkout")

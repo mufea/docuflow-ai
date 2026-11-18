@@ -2,17 +2,32 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { Billing } from "@/lib/api";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Billing, type LedgerEntry } from "@/lib/api";
+
+const LEDGER_PAGE_SIZE = 20;
 
 export default function UsagePage() {
   const [usage, setUsage] = useState<Record<string, unknown> | null>(null);
-  const [ledger, setLedger] = useState<Array<Record<string, unknown>>>([]);
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerTotal, setLedgerTotal] = useState(0);
 
   useEffect(() => {
     Billing.usage().then(setUsage);
-    Billing.ledger().then(setLedger);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Billing.ledger(ledgerPage, LEDGER_PAGE_SIZE).then((result) => {
+      if (cancelled) return;
+      setLedger(result.items);
+      setLedgerTotal(result.total);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ledgerPage]);
 
   return (
     <div className="space-y-6">
@@ -47,10 +62,10 @@ export default function UsagePage() {
           </thead>
           <tbody>
             {ledger.map((row) => (
-              <tr key={String(row.id)} className="border-t">
-                <td className="px-4 py-3">{String(row.entry_type)}</td>
-                <td>{String(row.amount)}</td>
-                <td className="pr-4">{String(row.description)}</td>
+              <tr key={row.id} className="border-t">
+                <td className="px-4 py-3">{row.entry_type}</td>
+                <td>{row.amount}</td>
+                <td className="pr-4">{row.description}</td>
               </tr>
             ))}
             {ledger.length === 0 && (
@@ -63,6 +78,34 @@ export default function UsagePage() {
           </tbody>
         </table>
       </div>
+      {ledgerTotal > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Showing {(ledgerPage - 1) * LEDGER_PAGE_SIZE + 1}–{Math.min(ledgerPage * LEDGER_PAGE_SIZE, ledgerTotal)} of{" "}
+            {ledgerTotal}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={ledgerPage <= 1}
+              onClick={() => setLedgerPage((page) => Math.max(1, page - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={ledgerPage * LEDGER_PAGE_SIZE >= ledgerTotal}
+              onClick={() => setLedgerPage((page) => page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

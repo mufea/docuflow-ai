@@ -100,6 +100,13 @@ class LedgerOut(BaseModel):
     created_at: datetime | None = None
 
 
+class LedgerPage(BaseModel):
+    items: list[LedgerOut]
+    total: int
+    page: int
+    page_size: int
+
+
 class TopupCreateRequest(BaseModel):
     package_id: str = Field(min_length=2, max_length=40)
     method: str = Field(min_length=3, max_length=32)

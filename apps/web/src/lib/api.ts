@@ -167,10 +167,27 @@ export type PaymentSettings = {
   paypal_api_configured: boolean;
 };
 
+export type LedgerEntry = {
+  id: string;
+  amount: number;
+  entry_type: string;
+  description: string;
+  job_id: string | null;
+  created_at: string | null;
+};
+
+export type LedgerPage = {
+  items: LedgerEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
 export const Billing = {
   plans: () => api<Array<Record<string, unknown>>>("/v1/billing/plans"),
   usage: () => api<Record<string, unknown>>("/v1/billing/usage"),
-  ledger: () => api<Array<Record<string, unknown>>>("/v1/billing/ledger"),
+  ledger: (page = 1, pageSize = 20) =>
+    api<LedgerPage>(`/v1/billing/ledger?page=${page}&page_size=${pageSize}`),
   catalog: () => api<TopupCatalog>("/v1/billing/topups/catalog"),
   topups: () => api<CreditTopup[]>("/v1/billing/topups"),
   createTopup: (body: { package_id: string; method: "paypal" | "bank_transfer" }) =>
