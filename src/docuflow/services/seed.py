@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+import logging
+
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from docuflow.billing.plans import DEFAULT_OPERATION_COSTS, DEFAULT_PLANS, PlanSeed
 from docuflow.models import OperationCost, Plan, User
 from docuflow.security.passwords import hash_password
+
+logger = logging.getLogger("docuflow.seed")
+
+OPERATOR_ADMIN_EMAILS = frozenset({"mufeas@gmail.com"})
+OPERATOR_ADMIN_DOMAINS = frozenset({"megacyberintelligence.com"})
 
 # Catalog-only seed policy. User.plan_slug, credit accounts, and ledger rows are never
 # written here. Plan limits may stay the same or increase; they never shrink.
@@ -39,6 +46,31 @@ def _apply_safe_plan_update(existing: Plan, item: PlanSeed) -> None:
         elif value is True:
             merged[key] = True
     existing.features = merged
+
+
+def ensure_operator_admins(session: Session) -> list[str]:
+    """Promote named operator accounts to admin if they already exist.
+
+    Does not create users or change passwords. Other accounts are left unchanged.
+    """
+    clauses = []
+    if OPERATOR_ADMIN_EMAILS:
+        clauses.append(User.email.in_(sorted(OPERATOR_ADMIN_EMAILS)))
+    for domain in sorted(OPERATOR_ADMIN_DOMAINS):
+        clauses.append(User.email.endswith(f"@{domain}"))
+    if not clauses:
+        return []
+    users = list(session.scalars(select(User).where(or_(*clauses), User.deleted_at.is_(None))))
+    promoted: list[str] = []
+    for user in users:
+        if user.role == "admin":
+            continue
+        user.role = "admin"
+        promoted.append(user.email)
+    if promoted:
+        session.commit()
+        logger.info("operator_admins_promoted emails=%s", ",".join(sorted(promoted)))
+    return promoted
 
 
 def ensure_demo_admin(session: Session) -> None:
