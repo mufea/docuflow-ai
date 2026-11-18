@@ -12,13 +12,15 @@ import { labelForOperation } from "@/lib/tool-visuals";
 
 export default function DashboardPage() {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
+  const [jobsTotal, setJobsTotal] = useState(0);
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([Jobs.list(), Docs.list()])
-      .then(([jobRows, docRows]) => {
-        setJobs(jobRows);
+    Promise.all([Jobs.list(1, 8), Docs.list()])
+      .then(([jobPage, docRows]) => {
+        setJobs(jobPage.items);
+        setJobsTotal(jobPage.total);
         setDocs(docRows);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load dashboard"));
@@ -45,7 +47,7 @@ export default function DashboardPage() {
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard icon={ListTodo} value={jobs.length} label="Jobs in history" href="/app/jobs" />
+        <StatCard icon={ListTodo} value={jobsTotal} label="Jobs in history" href="/app/jobs" />
         <StatCard icon={FileStack} value={docs.length} label="Files still retained" href="/app/workspace" />
         <Card className="bg-primary text-primary-foreground">
           <CardHeader>
@@ -67,7 +69,7 @@ export default function DashboardPage() {
           </Link>
         </div>
         <ul>
-          {jobs.slice(0, 8).map((job) => (
+          {jobs.map((job) => (
             <li key={job.id} className="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 text-sm hover:bg-muted/60">
               <div className="min-w-0">
                 <p className="truncate font-medium">{labelForOperation(job.operation)}</p>

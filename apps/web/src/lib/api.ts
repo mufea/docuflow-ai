@@ -94,8 +94,16 @@ export const Docs = {
   downloadUrl: (id: string) => `/v1/documents/${id}/download`,
 };
 
+export type JobsPage = {
+  items: JobRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
 export const Jobs = {
-  list: () => api<JobRecord[]>("/v1/jobs"),
+  list: (page = 1, pageSize = 20) =>
+    api<JobsPage>(`/v1/jobs?page=${page}&page_size=${pageSize}`),
   get: (id: string) => api<JobRecord>(`/v1/jobs/${id}`),
   create: (body: {
     operation: string;

@@ -4,23 +4,40 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Docs, Jobs, type DocumentRecord, type JobRecord } from "@/lib/api";
 import { StatusBadge } from "@/components/status-badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { jobSubtitle } from "@/lib/job-summary";
 import { labelForOperation } from "@/lib/tool-visuals";
+
+const JOBS_PAGE_SIZE = 20;
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
+  const [jobsPage, setJobsPage] = useState(1);
+  const [jobsTotal, setJobsTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([Jobs.list(), Docs.list()])
-      .then(([jobRows, docRows]) => {
-        setJobs(jobRows);
-        setDocs(docRows);
-      })
+    Docs.list()
+      .then(setDocs)
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load jobs"));
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Jobs.list(jobsPage, JOBS_PAGE_SIZE)
+      .then((result) => {
+        if (cancelled) return;
+        setJobs(result.items);
+        setJobsTotal(result.total);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load jobs");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jobsPage]);
 
   if (error) return <p className="text-destructive">{error}</p>;
 
@@ -57,6 +74,33 @@ export default function JobsPage() {
           </li>
         )}
       </ul>
+      {jobsTotal > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Showing {(jobsPage - 1) * JOBS_PAGE_SIZE + 1}–{Math.min(jobsPage * JOBS_PAGE_SIZE, jobsTotal)} of {jobsTotal}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={jobsPage <= 1}
+              onClick={() => setJobsPage((page) => Math.max(1, page - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={jobsPage * JOBS_PAGE_SIZE >= jobsTotal}
+              onClick={() => setJobsPage((page) => page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
