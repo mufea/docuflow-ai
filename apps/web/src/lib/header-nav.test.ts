@@ -7,8 +7,8 @@ describe("header nav", () => {
     expect(headerNavLinks(false).map((link) => link.label)).toEqual(["Tools", "Pricing"]);
   });
 
-  it("moves Editor into the header once the user is signed in", () => {
+  it("shows Editor and Tools once the user is signed in", () => {
     expect(headerNavLinks(true)).toEqual(SIGNED_IN_HEADER_LINKS);
-    expect(headerNavLinks(true).map((link) => link.label)).toEqual(["Editor"]);
+    expect(headerNavLinks(true).map((link) => link.label)).toEqual(["Editor", "Tools"]);
   });
 });

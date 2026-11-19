@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Auth, type User } from "@/lib/api";
 import { headerNavLinks } from "@/lib/header-nav";
@@ -14,9 +14,11 @@ import { cn } from "cn";
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +38,19 @@ export function SiteHeader() {
   }, []);
 
   const links = sessionReady ? headerNavLinks(Boolean(user)) : [];
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await Auth.logout();
+      setUser(null);
+      setOpen(false);
+      router.push("/");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-foreground/8 bg-background/75 backdrop-blur-xl">
@@ -70,6 +85,9 @@ export function SiteHeader() {
               <Link className={buttonVariants()} href="/app">
                 Dashboard
               </Link>
+              <Button type="button" variant="ghost" disabled={signingOut} onClick={signOut}>
+                {signingOut ? "Signing out…" : "Sign out"}
+              </Button>
             </>
           ) : (
             <>
@@ -108,9 +126,20 @@ export function SiteHeader() {
               )}
               <div className="mt-auto flex flex-col gap-2 p-4">
                 {user ? (
-                  <Link className={buttonVariants({ className: "w-full" })} href="/app" onClick={() => setOpen(false)}>
-                    Dashboard · {user.credits_available} credits
-                  </Link>
+                  <>
+                    <Link className={buttonVariants({ className: "w-full" })} href="/app" onClick={() => setOpen(false)}>
+                      Dashboard · {user.credits_available} credits
+                    </Link>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      disabled={signingOut}
+                      onClick={signOut}
+                    >
+                      {signingOut ? "Signing out…" : "Sign out"}
+                    </Button>
+                  </>
                 ) : (
                   <>
                     <Link className={buttonVariants({ variant: "outline", className: "w-full" })} href="/login" onClick={() => setOpen(false)}>

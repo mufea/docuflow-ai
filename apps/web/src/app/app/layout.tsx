@@ -9,7 +9,6 @@ import {
   FolderOpen,
   LayoutDashboard,
   ListTodo,
-  LogOut,
   Shield,
   Sparkles,
   UserRound,
@@ -109,16 +108,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </Link>
               )}
             </nav>
-            <button
-              className="mt-3 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={async () => {
-                await Auth.logout();
-                router.push("/");
-              }}
-            >
-              <LogOut className="size-4" />
-              Sign out
-            </button>
           </div>
         </aside>
         <div className="min-w-0 flex-1">{children}</div>
