@@ -4,6 +4,8 @@ import logging
 import smtplib
 from email.message import EmailMessage
 
+import httpx
+
 from docuflow.config import Settings
 
 logger = logging.getLogger("docuflow.email")
@@ -40,7 +42,47 @@ class SMTPEmailBackend(EmailBackend):
             smtp.send_message(message)
 
 
+class ResendEmailBackend(EmailBackend):
+    def __init__(self, settings: Settings, *, transport: httpx.BaseTransport | None = None) -> None:
+        self.settings = settings
+        self.transport = transport
+
+    def send(self, *, to: str, subject: str, body: str) -> None:
+        api_key = self.settings.reveal_secret(self.settings.resend_api_key)
+        sender = (self.settings.resend_from or "").strip()
+        if not api_key:
+            raise RuntimeError("RESEND_API_KEY is not configured.")
+        if not sender:
+            raise RuntimeError("RESEND_FROM is not configured.")
+
+        try:
+            with httpx.Client(
+                timeout=self.settings.resend_timeout_seconds,
+                transport=self.transport,
+            ) as client:
+                response = client.post(
+                    f"{self.settings.resend_api_url.rstrip('/')}/emails",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "from": sender,
+                        "to": [to],
+                        "subject": subject,
+                        "text": body,
+                    },
+                )
+        except httpx.HTTPError:
+            raise RuntimeError("Resend email request failed.") from None
+        if not response.is_success:
+            logger.warning("resend_email_rejected status=%s", response.status_code)
+            raise RuntimeError(f"Resend rejected the email request with status {response.status_code}.")
+
+
 def build_email_backend(settings: Settings) -> EmailBackend:
     if settings.email_backend == "smtp":
         return SMTPEmailBackend(settings)
+    if settings.email_backend == "resend":
+        return ResendEmailBackend(settings)
     return ConsoleEmailBackend()

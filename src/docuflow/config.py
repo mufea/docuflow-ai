@@ -91,12 +91,16 @@ class Settings(BaseSettings):
     cookie_secure: bool = Field(default=False, alias="COOKIE_SECURE")
     cookie_samesite: Literal["lax", "strict", "none"] = Field(default="lax", alias="COOKIE_SAMESITE")
 
-    email_backend: Literal["console", "smtp"] = Field(default="console", alias="EMAIL_BACKEND")
+    email_backend: Literal["console", "smtp", "resend"] = Field(default="console", alias="EMAIL_BACKEND")
     smtp_host: str | None = Field(default=None, alias="SMTP_HOST")
     smtp_port: int = Field(default=587, alias="SMTP_PORT")
     smtp_username: str | None = Field(default=None, alias="SMTP_USERNAME")
     smtp_password: SecretStr | None = Field(default=None, alias="SMTP_PASSWORD")
     smtp_from: str = Field(default="DocuFlow AI <no-reply@localhost>", alias="SMTP_FROM")
+    resend_api_key: SecretStr | None = Field(default=None, alias="RESEND_API_KEY")
+    resend_from: str | None = Field(default=None, alias="RESEND_FROM")
+    resend_api_url: str = Field(default="https://api.resend.com", alias="RESEND_API_URL")
+    resend_timeout_seconds: float = Field(default=15, gt=0, le=60, alias="RESEND_TIMEOUT_SECONDS")
     email_token_ttl_seconds: int = Field(default=3600, alias="EMAIL_TOKEN_TTL_SECONDS")
 
     default_plan: str = Field(default="free", alias="DEFAULT_PLAN")
@@ -173,6 +177,14 @@ class Settings(BaseSettings):
                 parsed = urlparse(redis)
                 if parsed.scheme not in _REDIS_SCHEMES or not parsed.hostname:
                     errors.append("REDIS_URL must be a redis:// or rediss:// URL when JOB_BROKER=rq.")
+        if self.email_backend == "resend":
+            if not self.reveal_secret(self.resend_api_key):
+                errors.append("RESEND_API_KEY is required when EMAIL_BACKEND=resend.")
+            if not self.resend_from or not self.resend_from.strip():
+                errors.append("RESEND_FROM is required when EMAIL_BACKEND=resend.")
+            resend_url = urlparse(self.resend_api_url)
+            if resend_url.scheme != "https" or not resend_url.hostname:
+                errors.append("RESEND_API_URL must be a valid https:// URL.")
         return errors
 
     def production_readiness_warnings(self) -> list[str]:

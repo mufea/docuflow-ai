@@ -43,6 +43,28 @@ def test_valid_production_configuration_has_no_critical_errors() -> None:
     assert any("EMAIL_BACKEND" in item for item in warnings)
 
 
+def test_production_resend_configuration_requires_key_sender_and_https() -> None:
+    missing = _production(email_backend="resend")
+    assert "RESEND_API_KEY" in " ".join(missing.production_readiness_errors())
+    assert "RESEND_FROM" in " ".join(missing.production_readiness_errors())
+
+    insecure = _production(
+        email_backend="resend",
+        resend_api_key=SecretStr("re_test_secret"),
+        resend_from="DocuFlow AI <operations@example.com>",
+        resend_api_url="http://api.resend.test",
+    )
+    assert "RESEND_API_URL" in " ".join(insecure.production_readiness_errors())
+
+    ready = _production(
+        email_backend="resend",
+        resend_api_key=SecretStr("re_test_secret"),
+        resend_from="DocuFlow AI <operations@example.com>",
+    )
+    assert ready.production_readiness_errors() == []
+    assert all("EMAIL_BACKEND" not in warning for warning in ready.production_readiness_warnings())
+
+
 def test_production_fail_fast_on_default_secret(caplog) -> None:
     weak = _production(
         secret_key="dev-only-change-me-use-32-plus-chars!!",

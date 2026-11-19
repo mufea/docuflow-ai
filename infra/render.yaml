@@ -116,7 +116,13 @@ services:
       - key: AI_PROVIDER
         value: mock
       - key: EMAIL_BACKEND
-        value: console
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: RESEND_API_URL
+        value: https://api.resend.com
       - key: OCR_ENABLED
         value: "true"
       - key: JOB_STALE_MINUTES

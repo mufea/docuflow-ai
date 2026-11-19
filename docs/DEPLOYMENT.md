@@ -160,7 +160,7 @@ Do **not** execute Steps 7–12 from an agent.
    upload/download/delete on that bucket only. Not a prefix in production.
 4. Prepare staging environment variables from `docs/staging.env.example`. Never
    copy production `DATABASE_URL`, `S3_*`, `DOCUFLOW_SECRET_KEY`, Stripe,
-   Midtrans, `AI_API_KEY`, or SMTP values.
+   Midtrans, `AI_API_KEY`, `RESEND_API_KEY`, or SMTP values.
 5. Run staging preflight:
 
 ```bash
@@ -247,6 +247,8 @@ Do this from a GitHub (or GitLab) repo that already has this code, including
    | `DOCUFLOW_PUBLIC_API_URL` | `https://docuflow-api.onrender.com` |
    | `DOCUFLOW_CORS_ORIGINS` | Same origin as the web URL, no trailing slash |
    | `DOCUFLOW_TRUSTED_HOSTS` | Web and API hostnames, comma-separated, no `https://` |
+   | `RESEND_API_KEY` | Server-side Resend API key with send permission |
+   | `RESEND_FROM` | Verified sender, for example `DocuFlow AI <operations@your-domain.example>` |
 
    Leave `DATABASE_URL` alone — Render injects it. `REDIS_URL` is injected if
    Redis exists; the API ignores it while `JOB_BROKER=inline`.
@@ -444,8 +446,9 @@ Keep `OCR_ENABLED=true`. Native Render Python images do not include Tesseract;
 OCR uses the bundled RapidOCR ONNX engine in that case. Tesseract is used when
 it is present on PATH.
 
-Optional: SMTP, Stripe, Midtrans, `AI_API_KEY`. Defaults stay mock/console until
-those are intentionally enabled. See **AI and email readiness** below.
+The production Blueprint sends authentication email through Resend's HTTPS API.
+Stripe, Midtrans, and live AI remain optional. See **AI and email readiness**
+below.
 
 ## Staging migration (Alembic `0003`)
 
@@ -624,10 +627,10 @@ Blueprint and application defaults:
 | Setting | Current default | Production-ready? |
 | --- | --- | --- |
 | `AI_PROVIDER` | `mock` | No. Deterministic local summaries/Q&A only. Live calls need `openai_compatible`, `AI_API_KEY`, and a base URL/model you control. |
-| `EMAIL_BACKEND` | `console` | No. Prints to logs. SMTP needs `EMAIL_BACKEND=smtp`, `SMTP_HOST`, and credentials. Render Free web services block outbound 25/465/587; verify current network policy before enabling SMTP on Free. |
+| `EMAIL_BACKEND` | Production Blueprint: `resend`; local/staging: `console` | Resend uses HTTPS and works without Render SMTP egress. Production requires `RESEND_API_KEY` and a `RESEND_FROM` sender verified in Resend. SMTP remains available for non-Render deployments. |
 
-Do not put AI or SMTP secrets in the Next.js bundle. This phase does not switch
-mock providers to live providers and does not add keys.
+Keep `RESEND_API_KEY`, AI keys, and SMTP credentials on the API service only;
+never put them in the Next.js bundle.
 
 ## Two Render modes
 
