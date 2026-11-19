@@ -89,6 +89,20 @@ class DocumentService:
         self.session.commit()
         self.retry_storage_deletions(limit=1, document_id=document.id)
 
+    def delete_records(self, user: User, document_ids: list[str]) -> list[str]:
+        """Queue object deletion and remove document metadata in the current transaction."""
+        queued_ids: list[str] = []
+        for document_id in dict.fromkeys(document_ids):
+            document = self.session.get(Document, document_id)
+            if document is None:
+                continue
+            if document.user_id != user.id:
+                raise AuthorizationError("You cannot delete this document.")
+            self._enqueue_deletion(document.id, document.storage_key)
+            queued_ids.append(document.id)
+            self.session.delete(document)
+        return queued_ids
+
     def purge_expired(self, heartbeat: Callable[[], bool] | None = None) -> int:
         now = datetime.now(UTC)
         rows = list(

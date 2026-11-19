@@ -104,3 +104,15 @@ def cancel_job(
     ctx = get_context(request)
     job = JobService(db, DocumentService(db, ctx.storage, ctx.settings), ctx.settings).cancel(user, job_id)
     return _to_out(job)
+
+
+@router.delete("/{job_id}")
+def remove_job(
+    job_id: str,
+    request: Request,
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    ctx = get_context(request)
+    JobService(db, DocumentService(db, ctx.storage, ctx.settings), ctx.settings).remove(user, job_id)
+    return {"ok": True}

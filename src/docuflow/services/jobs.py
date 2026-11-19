@@ -96,5 +96,20 @@ class JobService:
         self.session.commit()
         return job
 
+    def remove(self, user: User, job_id: str) -> None:
+        job = self.get_owned(user, job_id)
+        if job.user_id != user.id:
+            raise AuthorizationError("You cannot remove this job.")
+        if job.status not in {"completed", "failed", "cancelled"}:
+            raise JobStateError("Only completed, failed, or cancelled jobs can be removed.")
+
+        result_document_ids = list(job.result_document_ids or [])
+        queued_document_ids = self.documents.delete_records(user, result_document_ids)
+        self.session.delete(job)
+        self.session.commit()
+
+        for document_id in queued_document_ids:
+            self.documents.retry_storage_deletions(limit=1, document_id=document_id)
+
     def mark_duplicate_conflict(self) -> None:
         raise ConflictError("A job with this idempotency key already exists.")
