@@ -62,7 +62,7 @@ export function JobResultPanel({ job, busy, onUseResults }: Props) {
     setDownloading(doc.id);
     try {
       await downloadAuthenticatedFile(Docs.downloadUrl(doc.id), doc.original_filename || "result");
-      toast.success(`Saved ${doc.original_filename || "result"}`);
+      toast.success(`Download started for ${doc.original_filename || "result"}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Download failed");
     } finally {
