@@ -112,6 +112,7 @@ export const Jobs = {
     idempotency_key?: string;
   }) => api<JobRecord>("/v1/jobs", { method: "POST", body: JSON.stringify(body) }),
   cancel: (id: string) => api<JobRecord>(`/v1/jobs/${id}/cancel`, { method: "POST" }),
+  remove: (id: string) => api<{ ok: boolean }>(`/v1/jobs/${id}`, { method: "DELETE" }),
 };
 
 export type CreditPackage = {
