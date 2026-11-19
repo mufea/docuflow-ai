@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from docuflow.api.deps import get_context, get_db, require_csrf, require_user
-from docuflow.api.schemas import JobCreateRequest, JobOut
+from docuflow.api.schemas import JobCreateRequest, JobOut, JobPage
 from docuflow.models import User
 from docuflow.services.documents import DocumentService
 from docuflow.services.jobs import JobService
@@ -38,11 +38,23 @@ def _public_params(params: dict) -> dict:
     return clean
 
 
-@router.get("", response_model=list[JobOut])
-def list_jobs(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)) -> list[JobOut]:
+@router.get("", response_model=JobPage)
+def list_jobs(
+    request: Request,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> JobPage:
     ctx = get_context(request)
     service = JobService(db, DocumentService(db, ctx.storage, ctx.settings), ctx.settings)
-    return [_to_out(job) for job in service.list_for_user(user)]
+    rows, total = service.list_for_user(user, page=page, page_size=page_size)
+    return JobPage(
+        items=[_to_out(job) for job in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.post("", response_model=JobOut)

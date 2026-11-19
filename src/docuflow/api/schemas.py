@@ -81,6 +81,13 @@ class JobOut(BaseModel):
     completed_at: datetime | None = None
 
 
+class JobPage(BaseModel):
+    items: list[JobOut]
+    total: int
+    page: int
+    page_size: int
+
+
 class PlanOut(BaseModel):
     slug: str
     name: str

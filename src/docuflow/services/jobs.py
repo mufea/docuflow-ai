@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from docuflow.billing.ledger import CreditService
@@ -72,8 +72,19 @@ class JobService:
             raise AuthorizationError("You cannot access this job.")
         return job
 
-    def list_for_user(self, user: User) -> list[Job]:
-        return list(self.session.scalars(select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc())))
+    def list_for_user(self, user: User, *, page: int = 1, page_size: int = 20) -> tuple[list[Job], int]:
+        owned = Job.user_id == user.id
+        total = self.session.scalar(select(func.count()).select_from(Job).where(owned)) or 0
+        rows = list(
+            self.session.scalars(
+                select(Job)
+                .where(owned)
+                .order_by(Job.created_at.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
+        )
+        return rows, total
 
     def cancel(self, user: User, job_id: str) -> Job:
         job = self.get_owned(user, job_id)
