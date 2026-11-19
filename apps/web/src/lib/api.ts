@@ -91,7 +91,7 @@ export const Docs = {
     return api<DocumentRecord>("/v1/documents", { method: "POST", body });
   },
   remove: (id: string) => api<{ ok: boolean }>(`/v1/documents/${id}`, { method: "DELETE" }),
-  downloadUrl: (id: string) => `/v1/documents/${id}/download`,
+  downloadUrl: (id: string, proxy = false) => `/v1/documents/${id}/download${proxy ? "?proxy=true" : ""}`,
 };
 
 export type JobsPage = {

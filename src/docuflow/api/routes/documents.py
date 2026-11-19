@@ -3,8 +3,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
@@ -93,19 +93,22 @@ def download_document(
     request: Request,
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
-) -> FileResponse:
+    proxy: bool = Query(default=False),
+) -> Response:
     ctx = get_context(request)
     service = DocumentService(db, ctx.storage, ctx.settings)
     document = service.get_owned(user, document_id)
-    signed = ctx.storage.signed_url(
-        document.storage_key,
-        expires_seconds=ctx.settings.s3_signed_url_expires_seconds,
-        filename=document.original_filename,
-    )
-    if signed:
+    signed = None
+    if not proxy:
+        signed = ctx.storage.signed_url(
+            document.storage_key,
+            expires_seconds=ctx.settings.s3_signed_url_expires_seconds,
+            filename=document.original_filename,
+        )
+    if signed is not None:
         from fastapi.responses import RedirectResponse
 
-        return RedirectResponse(signed, status_code=302)  # type: ignore[return-value]
+        return RedirectResponse(signed, status_code=302)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=Path(document.original_filename).suffix)
     tmp.close()
     dest = Path(tmp.name)

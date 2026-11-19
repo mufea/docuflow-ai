@@ -39,13 +39,12 @@ export function triggerBlobDownload(blob: Blob, filename: string) {
 }
 
 export async function downloadAuthenticatedFile(path: string, fallbackName: string) {
-  const response = await fetch(path, { credentials: "include", cache: "no-store" });
-  if (!response.ok) {
-    throw new Error("Download failed. Sign in again if the file is still in your account.");
-  }
-  const blob = await response.blob();
-  const name = filenameFromDisposition(response.headers.get("content-disposition"), fallbackName);
-  triggerBlobDownload(blob, name);
+  const link = document.createElement("a");
+  link.href = path;
+  link.download = fallbackName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 export function downloadTextFile(filename: string, contents: string, type = "text/plain;charset=utf-8") {

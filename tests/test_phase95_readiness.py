@@ -51,6 +51,24 @@ def test_cross_user_cannot_download_another_users_file(client: TestClient, tmp_p
     assert "X-Amz-Signature" not in denied.text
 
 
+def test_proxy_download_streams_without_signed_redirect(client: TestClient, app, tmp_path: Path, monkeypatch) -> None:
+    auth = register_and_login(client, "proxy-download@example.com")
+    source = write_text_pdf(tmp_path / "result.pdf", ["download through API"])
+    doc_id = _upload(client, source, auth["csrf"])
+    signed_url = MagicMock(return_value="https://example.invalid/signed")
+    monkeypatch.setattr(app.state.ctx.storage, "signed_url", signed_url)
+
+    redirect = client.get(f"/v1/documents/{doc_id}/download", follow_redirects=False)
+    assert redirect.status_code == 302
+    assert redirect.headers["location"] == "https://example.invalid/signed"
+
+    proxied = client.get(f"/v1/documents/{doc_id}/download", params={"proxy": "true"})
+    assert proxied.status_code == 200
+    assert proxied.content.startswith(b"%PDF-")
+    assert "result.pdf" in proxied.headers["content-disposition"]
+    signed_url.assert_called_once()
+
+
 def test_signed_url_returns_provider_url_without_logging_it(monkeypatch, caplog) -> None:
     client = MagicMock()
     client.generate_presigned_url.return_value = "https://example.invalid/obj?X-Amz-Signature=secret"

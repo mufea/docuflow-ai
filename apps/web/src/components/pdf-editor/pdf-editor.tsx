@@ -110,7 +110,10 @@ export function PdfEditor({ initialDocumentId }: Props) {
     (async () => {
       try {
         const meta = await Docs.get(initialDocumentId);
-        const response = await fetch(Docs.downloadUrl(initialDocumentId), { credentials: "include", cache: "no-store" });
+        const response = await fetch(Docs.downloadUrl(initialDocumentId, true), {
+          credentials: "include",
+          cache: "no-store",
+        });
         if (!response.ok) throw new Error("Could not download that file.");
         const data = new Uint8Array(await response.arrayBuffer());
         if (!cancelled) await openBytes(data, meta.original_filename);
@@ -235,7 +238,10 @@ export function PdfEditor({ initialDocumentId }: Props) {
         fileRef={fileRef}
         onLocalFile={onLocalFile}
         onOpenLibrary={async (doc) => {
-          const response = await fetch(Docs.downloadUrl(doc.id), { credentials: "include", cache: "no-store" });
+          const response = await fetch(Docs.downloadUrl(doc.id, true), {
+            credentials: "include",
+            cache: "no-store",
+          });
           if (!response.ok) {
             toast.error("Could not open that file.");
             return;
