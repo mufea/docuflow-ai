@@ -24,6 +24,7 @@ const columns = [
     title: "Trust",
     links: [
       { href: "/privacy", label: "Privacy" },
+      { href: "/terms", label: "Terms of Service" },
       { href: "/pricing", label: "Credit packs" },
     ],
   },
