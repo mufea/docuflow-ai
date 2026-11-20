@@ -1,31 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth-shell";
+import { TURNSTILE_SITE_KEY, TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Auth } from "@/lib/api";
 
+function RegisteredNotice() {
+  const params = useSearchParams();
+  if (params.get("registered") !== "1") return null;
+  return <p className="text-sm text-muted-foreground">Account created. Sign in to continue.</p>;
+}
+
 export default function LoginPage() {
   const router = useRouter();
+  const widgetRef = useRef<TurnstileHandle>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const captchaRequired = Boolean(TURNSTILE_SITE_KEY);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (captchaRequired && !token) {
+      setError("Complete the verification challenge.");
+      return;
+    }
     setBusy(true);
     try {
-      await Auth.login({ email, password });
+      await Auth.login({
+        email,
+        password,
+        ...(token ? { "cf-turnstile-response": token } : {}),
+      });
       router.push("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
+      widgetRef.current?.reset();
       setBusy(false);
     }
   }
@@ -36,6 +55,9 @@ export default function LoginPage() {
       subtitle="Sign in to pick up jobs, credit packs, and files in your workspace."
     >
       <form className="grid gap-4" onSubmit={onSubmit}>
+        <Suspense>
+          <RegisteredNotice />
+        </Suspense>
         <label className="grid gap-1.5">
           <Label htmlFor="email">Email</Label>
           <Input
@@ -65,8 +87,9 @@ export default function LoginPage() {
             required
           />
         </label>
+        <TurnstileWidget ref={widgetRef} action="login" onToken={setToken} />
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || (captchaRequired && !token)}>
           {busy ? "Signing in…" : "Sign in"}
         </Button>
       </form>

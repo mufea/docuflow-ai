@@ -83,4 +83,4 @@ See `docs/TESTING.md`. Never point tests at production.
 
 ## Secrets
 
-Never put API keys in the Next.js bundle. `NEXT_PUBLIC_*` is limited to the public API prefix. Stripe, Midtrans, S3, SMTP, and AI keys stay on the API.
+Never put API keys in the Next.js bundle. `NEXT_PUBLIC_*` is limited to the public API prefix and the Turnstile site key. Stripe, Midtrans, S3, SMTP, AI, Resend, and `TURNSTILE_SECRET` stay on the API.
