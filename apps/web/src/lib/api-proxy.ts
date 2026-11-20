@@ -28,11 +28,15 @@ export function isLocalPlaceholder(url: string): boolean {
 export function isSelfProxy(apiUrl: string, incomingHost: string): boolean {
   if (!apiUrl || !incomingHost) return false;
   try {
-    const apiHost = new URL(apiUrl).host.toLowerCase();
-    const webHost = incomingHost.trim().toLowerCase();
-    if (!webHost) return false;
-    if (apiHost === webHost) return true;
-    return apiHost.split(":")[0] === webHost.split(":")[0];
+    const api = new URL(apiUrl);
+    const webRaw = incomingHost.trim().toLowerCase();
+    const web = new URL(webRaw.includes("://") ? webRaw : `http://${webRaw}`);
+    if (api.hostname.toLowerCase() !== web.hostname) return false;
+    const incomingHasPort = /:[0-9]+$/.test(webRaw);
+    if (!incomingHasPort) return true;
+    const apiPort = api.port || (api.protocol === "https:" ? "443" : "80");
+    const webPort = web.port || (web.protocol === "https:" ? "443" : "80");
+    return apiPort === webPort;
   } catch {
     return false;
   }

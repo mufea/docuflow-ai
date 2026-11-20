@@ -18,6 +18,7 @@ type TurnstileApi = {
     },
   ) => TurnstileWidgetId;
   reset: (widgetId: TurnstileWidgetId) => void;
+  remove?: (widgetId: TurnstileWidgetId) => void;
 };
 
 declare global {
@@ -58,6 +59,12 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(function Turns
 
   useEffect(() => {
     renderTurnstile();
+    return () => {
+      if (widgetIdRef.current !== null && window.turnstile?.remove) {
+        window.turnstile.remove(widgetIdRef.current);
+        widgetIdRef.current = null;
+      }
+    };
   }, [renderTurnstile]);
 
   useImperativeHandle(ref, () => ({
