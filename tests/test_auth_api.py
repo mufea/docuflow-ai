@@ -88,6 +88,21 @@ def test_register_succeeds_when_verify_email_fails(client: TestClient, app) -> N
     assert created.json()["email"] == "mailfail@example.com"
 
 
+def test_forgot_password_succeeds_when_email_send_fails(client: TestClient, app) -> None:
+    class BoomEmail(EmailBackend):
+        def send(self, *, to: str, subject: str, body: str) -> None:
+            raise RuntimeError("smtp down")
+
+    client.post(
+        "/v1/auth/register",
+        json={"email": "resetfail@example.com", "password": "super-secret-1", "name": "Reset Fail"},
+    )
+    app.state.ctx.email = BoomEmail()
+    response = client.post("/v1/auth/forgot-password", json={"email": "resetfail@example.com"})
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
+
+
 def test_production_unknown_host_returns_json(tmp_path) -> None:
     reset_settings()
     settings = Settings(

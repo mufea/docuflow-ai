@@ -30,6 +30,8 @@ describe("api proxy helpers", () => {
     expect(isSelfProxy("https://pdf.example.com", "pdf.example.com")).toBe(true);
     expect(isSelfProxy("https://docuflow-web.onrender.com", "docuflow-web.onrender.com")).toBe(true);
     expect(isSelfProxy("https://docuflow-api.onrender.com", "docuflow-web.onrender.com")).toBe(false);
+    expect(isSelfProxy("http://127.0.0.1:43124", "127.0.0.1:43123")).toBe(false);
+    expect(isSelfProxy("http://127.0.0.1:43124", "127.0.0.1:43124")).toBe(true);
     expect(SELF_PROXY_MESSAGE).toMatch(/API_INTERNAL_URL points at this web service/i);
   });
 
