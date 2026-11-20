@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth-shell";
+import { TURNSTILE_SITE_KEY, TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,23 +12,40 @@ import { Auth } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const widgetRef = useRef<TurnstileHandle>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const captchaRequired = Boolean(TURNSTILE_SITE_KEY);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (captchaRequired && !token) {
+      setError("Complete the verification challenge.");
+      return;
+    }
     setBusy(true);
     try {
-      await Auth.register({ name, email, password });
+      await Auth.register({
+        name,
+        email,
+        password,
+        ...(token ? { "cf-turnstile-response": token } : {}),
+      });
+      if (captchaRequired) {
+        router.push("/login?registered=1");
+        return;
+      }
       await Auth.login({ email, password });
       router.push("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to register");
     } finally {
+      widgetRef.current?.reset();
       setBusy(false);
     }
   }
@@ -59,8 +77,9 @@ export default function RegisterPage() {
           />
           <span className="text-xs text-muted-foreground">At least 10 characters.</span>
         </label>
+        <TurnstileWidget ref={widgetRef} action="register" onToken={setToken} />
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || (captchaRequired && !token)}>
           {busy ? "Creating account…" : "Start free"}
         </Button>
       </form>

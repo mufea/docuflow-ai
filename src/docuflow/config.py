@@ -12,6 +12,7 @@ from docuflow.dsn import normalize_database_url
 from docuflow.security.hosts import origin_variants
 
 DEV_SECRET_VALUES = {"dev-only-change-me-use-32-plus-chars!!"}
+_LOCAL_TURNSTILE_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _WEAK_SECRET_VALUES = DEV_SECRET_VALUES | {
     "changemechangemechangemechangeme",
     "passwordpasswordpasswordpassword",
@@ -128,6 +129,9 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     log_json: bool = Field(default=False, alias="LOG_JSON")
 
+    turnstile_secret: SecretStr | None = Field(default=None, alias="TURNSTILE_SECRET")
+    turnstile_hostnames: str = Field(default="", alias="TURNSTILE_HOSTNAMES")
+
     @field_validator("secret_key")
     @classmethod
     def _secret_not_empty(cls, value: SecretStr) -> SecretStr:
@@ -196,7 +200,20 @@ class Settings(BaseSettings):
             warnings.append("AI_PROVIDER is mock; live analysis is disabled.")
         if self.email_backend == "console":
             warnings.append("EMAIL_BACKEND is console; outbound email is not sent.")
+        if not self.reveal_secret(self.turnstile_secret):
+            warnings.append("TURNSTILE_SECRET is unset; login and register captcha checks are skipped.")
         return warnings
+
+    def turnstile_hostname_allowlist(self) -> set[str]:
+        hosts: set[str] = set()
+        for raw in (*self.turnstile_hostnames.split(","), self.public_web_url):
+            host = _hostname_from_value(raw)
+            if host:
+                hosts.add(host)
+        if self.is_production:
+            return {host for host in hosts if host not in _LOCAL_TURNSTILE_HOSTS}
+        hosts.update(_LOCAL_TURNSTILE_HOSTS)
+        return hosts
 
     @staticmethod
     def _secret_is_weak(secret: str) -> bool:
@@ -271,3 +288,15 @@ def get_settings() -> Settings:
 
 def reset_settings() -> None:
     get_settings.cache_clear()
+
+
+def _hostname_from_value(raw: str) -> str | None:
+    value = raw.strip()
+    if not value:
+        return None
+    if "://" not in value:
+        value = f"https://{value}"
+    host = urlparse(value).hostname
+    if not host:
+        return None
+    return host.lower()

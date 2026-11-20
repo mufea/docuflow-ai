@@ -32,6 +32,8 @@ def test_blueprint_uses_inline_jobs_and_single_cleanup_cron() -> None:
     assert "value: resend" in active
     assert "RESEND_API_KEY" in active
     assert "RESEND_FROM" in active
+    assert "TURNSTILE_SECRET" in active
+    assert "NEXT_PUBLIC_TURNSTILE_SITE_KEY" in active
     assert "healthCheckPath: /health" in text
     assert "python -m docuflow.migrate" in active
     assert "infra/render.scaling.yaml" in text or Path("infra/render.scaling.yaml").is_file()

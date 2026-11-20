@@ -18,6 +18,7 @@ from docuflow.config import Settings
 from docuflow.models import CreditAccount, User
 from docuflow.security.client_ip import rate_limit_client_id
 from docuflow.security.rate_limit import MemoryRateLimiter
+from docuflow.security.turnstile import remoteip_from_request, verify_turnstile_token
 from docuflow.services.auth import AuthService
 from docuflow.services.documents import DocumentService
 
@@ -73,6 +74,12 @@ def register(
     ctx = get_context(request)
     limiter: MemoryRateLimiter = ctx.limiter
     limiter.hit(f"register:{rate_limit_client_id(request)}", limit=5, window_seconds=60)
+    verify_turnstile_token(
+        settings,
+        payload.cf_turnstile_response,
+        expected_action="register",
+        remoteip=remoteip_from_request(request),
+    )
     auth = AuthService(db, settings, ctx.email)
     user = auth.register(email=payload.email, password=payload.password, name=payload.name)
     return _user_out(db, user)
@@ -88,6 +95,12 @@ def login(
 ) -> UserOut:
     ctx = get_context(request)
     ctx.limiter.hit(f"login:{rate_limit_client_id(request)}", limit=10, window_seconds=60)
+    verify_turnstile_token(
+        settings,
+        payload.cf_turnstile_response,
+        expected_action="login",
+        remoteip=remoteip_from_request(request),
+    )
     auth = AuthService(db, settings, ctx.email)
     user, raw, csrf = auth.login(
         email=payload.email,

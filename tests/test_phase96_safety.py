@@ -41,6 +41,7 @@ def test_valid_production_configuration_has_no_critical_errors() -> None:
     warnings = ready.production_readiness_warnings()
     assert any("AI_PROVIDER" in item for item in warnings)
     assert any("EMAIL_BACKEND" in item for item in warnings)
+    assert any("TURNSTILE_SECRET" in item for item in warnings)
 
 
 def test_production_resend_configuration_requires_key_sender_and_https() -> None:
@@ -63,6 +64,11 @@ def test_production_resend_configuration_requires_key_sender_and_https() -> None
     )
     assert ready.production_readiness_errors() == []
     assert all("EMAIL_BACKEND" not in warning for warning in ready.production_readiness_warnings())
+
+
+def test_production_turnstile_secret_clears_captcha_warning() -> None:
+    ready = _production(turnstile_secret=SecretStr("turnstile-test-secret"))
+    assert all("TURNSTILE_SECRET" not in item for item in ready.production_readiness_warnings())
 
 
 def test_production_fail_fast_on_default_secret(caplog) -> None:

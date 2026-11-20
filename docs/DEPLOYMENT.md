@@ -249,6 +249,7 @@ Do this from a GitHub (or GitLab) repo that already has this code, including
    | `DOCUFLOW_TRUSTED_HOSTS` | Web and API hostnames, comma-separated, no `https://` |
    | `RESEND_API_KEY` | Server-side Resend API key with send permission |
    | `RESEND_FROM` | Verified sender, for example `DocuFlow AI <operations@your-domain.example>` |
+   | `TURNSTILE_SECRET` | Cloudflare Turnstile widget secret (dashboard only; never commit it) |
 
    Leave `DATABASE_URL` alone — Render injects it. `REDIS_URL` is injected if
    Redis exists; the API ignores it while `JOB_BROKER=inline`.
@@ -629,8 +630,15 @@ Blueprint and application defaults:
 | `AI_PROVIDER` | `mock` | No. Deterministic local summaries/Q&A only. Live calls need `openai_compatible`, `AI_API_KEY`, and a base URL/model you control. |
 | `EMAIL_BACKEND` | Production Blueprint: `resend`; local/staging: `console` | Resend uses HTTPS and works without Render SMTP egress. Production requires `RESEND_API_KEY` and a `RESEND_FROM` sender verified in Resend. SMTP remains available for non-Render deployments. |
 
-Keep `RESEND_API_KEY`, AI keys, and SMTP credentials on the API service only;
-never put them in the Next.js bundle.
+Keep `RESEND_API_KEY`, AI keys, SMTP credentials, and `TURNSTILE_SECRET` on the
+API service only; never put them in the Next.js bundle. The Turnstile site key
+is public and is set on `docuflow-web` as `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+Login and register send `cf-turnstile-response`; the API verifies it at
+`https://challenges.cloudflare.com/turnstile/v0/siteverify` and checks the
+returned action plus hostname. Hostname allowlisting uses `TURNSTILE_HOSTNAMES`
+when set, plus the host from `DOCUFLOW_PUBLIC_WEB_URL`. Production strips
+`localhost` and `127.0.0.1`. Until `TURNSTILE_SECRET` is set, those checks are
+skipped and startup logs a warning.
 
 ## Two Render modes
 

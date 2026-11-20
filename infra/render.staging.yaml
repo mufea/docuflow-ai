@@ -104,6 +104,8 @@ services:
         value: mock
       - key: EMAIL_BACKEND
         value: console
+      - key: TURNSTILE_SECRET
+        sync: false
       - key: OCR_ENABLED
         value: "true"
       - key: JOB_STALE_MINUTES
@@ -195,3 +197,5 @@ services:
           envVarKey: RENDER_EXTERNAL_URL
       - key: NEXT_PUBLIC_API_BASE
         value: /v1
+      - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+        value: 0x4AAAAAAGJ6NKMOMGnOfUrI

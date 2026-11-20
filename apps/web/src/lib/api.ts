@@ -66,9 +66,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const Auth = {
   me: () => api<User>("/v1/auth/me"),
-  register: (body: { email: string; password: string; name: string }) =>
-    api<User>("/v1/auth/register", { method: "POST", body: JSON.stringify(body) }),
-  login: (body: { email: string; password: string }) =>
+  register: (body: {
+    email: string;
+    password: string;
+    name: string;
+    "cf-turnstile-response"?: string;
+  }) => api<User>("/v1/auth/register", { method: "POST", body: JSON.stringify(body) }),
+  login: (body: { email: string; password: string; "cf-turnstile-response"?: string }) =>
     api<User>("/v1/auth/login", { method: "POST", body: JSON.stringify(body) }),
   logout: () => api<{ ok: boolean }>("/v1/auth/logout", { method: "POST" }),
   forgot: (email: string) =>

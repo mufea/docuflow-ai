@@ -3,18 +3,24 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     email: EmailStr
     password: str = Field(min_length=10, max_length=200)
     name: str = Field(min_length=2, max_length=120)
+    cf_turnstile_response: str | None = Field(default=None, alias="cf-turnstile-response")
 
 
 class LoginRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     email: EmailStr
     password: str
+    cf_turnstile_response: str | None = Field(default=None, alias="cf-turnstile-response")
 
 
 class PasswordResetRequest(BaseModel):
