@@ -135,7 +135,6 @@ services:
   - type: cron
     name: docuflow-cleanup
     runtime: python
-    plan: free
     # Billed only while the job runs. Cleans expired files even when the Free API is asleep.
     schedule: "*/15 * * * *"
     buildCommand: pip install -r requirements.txt
