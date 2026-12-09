@@ -19,7 +19,7 @@ from docuflow.models import CleanupLease
 
 pytestmark = pytest.mark.integration
 
-HEAD_REVISION = "0004_credit_topups"
+HEAD_REVISION = "0005_invoice_domain"
 PREVIOUS_REVISION = "0002_runtime_reliability"
 SEEDED_DELETION_ID = "a" * 32
 SEEDED_STORAGE_KEY = "phase95/keep-me.bin"
@@ -61,6 +61,11 @@ def test_alembic_upgrade_head_adds_phase92_columns(pg_admin_url: str) -> None:
         assert "storage_deletions" in tables
         assert "site_settings" in tables
         assert "credit_topups" in tables
+        assert {"invoice_batches", "invoice_records", "invoice_line_items", "invoice_reviews"} <= tables
+        invoice_columns = {column["name"]: column for column in inspector.get_columns("invoice_records")}
+        assert invoice_columns["total"]["type"].precision == 20
+        assert invoice_columns["total"]["type"].scale == 6
+        assert invoice_columns["extraction_snapshot"]["nullable"] is False
         lease_cols = {column["name"] for column in inspector.get_columns("cleanup_leases")}
         assert {"name", "token", "locked_until", "acquired_at", "updated_at"} <= lease_cols
         deletion_cols = {column["name"]: column["nullable"] for column in inspector.get_columns("storage_deletions")}
