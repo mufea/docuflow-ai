@@ -13,13 +13,21 @@ from docuflow.ai.providers import AIProvider, validate_structured
 from docuflow.billing.ledger import CreditService
 from docuflow.config import Settings
 from docuflow.conversion.engines import ConversionService
-from docuflow.exceptions import DocuflowError, EncryptedPdfError, JobStateError, UnsupportedOperationError
+from docuflow.exceptions import (
+    DocuflowError,
+    EncryptedPdfError,
+    JobStateError,
+    PageRangeError,
+    UnsupportedFormatError,
+    UnsupportedOperationError,
+)
 from docuflow.jobs.completion import complete_job_if_processing
 from docuflow.jobs.heartbeat import ProcessingHeartbeat, touch_processing_heartbeat
 from docuflow.jobs.refunds import fail_job_and_refund
 from docuflow.models import Document, Job, User
 from docuflow.ocr.engine import OcrEngine
 from docuflow.pdf.engine import PdfEngine
+from docuflow.pdf.sniff import sniff_file
 from docuflow.pdf.workdir import work_directory
 from docuflow.services.documents import DocumentService
 from docuflow.storage.base import ObjectStorage
@@ -46,7 +54,12 @@ class JobRunner:
             max_images=settings.max_images_per_job,
         )
         self.conversion = ConversionService()
-        self.ocr = OcrEngine(enabled=settings.ocr_enabled)
+        self.ocr = OcrEngine(
+            enabled=settings.ocr_enabled,
+            max_pages=settings.max_pages,
+            max_image_pixels=self.engine.max_image_pixels,
+            timeout_seconds=settings.ocr_timeout_seconds,
+        )
 
     def process(self, job_id: str) -> None:
         session = self.session_factory()
@@ -273,15 +286,50 @@ class JobRunner:
                 "limitations": converted.limitations,
             }
         if op == "ocr":
-            ocr = self.ocr.run(inputs[0], password=password, pages=params.get("pages"))
-            return [], {
-                "pages": [{"page": item.page, "text": item.text} for item in ocr.pages],
-                "engine": ocr.engine,
-                "limitations": ocr.limitations,
-            }
+            return self._run_ocr(inputs[0], password, params.get("pages"))
         if op in {"summarize", "ask", "extract_structured"}:
             return self._run_ai(job, inputs[0], password)
         raise UnsupportedOperationError(f"Unknown operation {op}.")
+
+    def _run_ocr(
+        self,
+        source: Path,
+        password: str | None,
+        pages: object,
+    ) -> tuple[list[Path], dict[str, Any]]:
+        kind = sniff_file(source)
+        if kind.kind == "pdf":
+            if pages is not None and not isinstance(pages, list):
+                raise PageRangeError("Page numbers must be integers.")
+            selected = pages if isinstance(pages, list) else None
+            ocr = self.ocr.run(source, password=password, pages=selected)
+            source_kind = "pdf"
+        elif kind.mime in {"image/jpeg", "image/png"}:
+            if pages not in (None, [1]):
+                raise PageRangeError("Image OCR reads the single image as page 1.")
+            ocr = self.ocr.run_image(source)
+            source_kind = "image"
+        else:
+            raise UnsupportedFormatError("OCR accepts PDF, JPEG, and PNG files.")
+        return [], {
+            "schema_version": "1",
+            "source_kind": source_kind,
+            "pages": [
+                {
+                    "page": item.page,
+                    "text": item.text,
+                    "processing_method": item.processing_method,
+                    "engine": item.engine or ocr.engine,
+                    "confidence": None,
+                    "warnings": list(item.warnings),
+                }
+                for item in ocr.pages
+            ],
+            "engine": ocr.engine,
+            "available": ocr.available,
+            "limitations": ocr.limitations,
+            "warnings": [],
+        }
 
     def _run_ai(self, job: Job, source: Path, password: str | None) -> tuple[list[Path], dict[str, Any]]:
         extracted = self.engine.extract_text(source, pages=job.params.get("pages"), password=password)
