@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
     ForeignKey,
+    CheckConstraint,
     Integer,
     Numeric,
-    CheckConstraint,
     String,
     Text,
     UniqueConstraint,
