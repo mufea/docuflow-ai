@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from decimal import Decimal
-
 from sqlalchemy import CheckConstraint, Numeric, UniqueConstraint
 
 from docuflow.models import InvoiceBatch, InvoiceLineItem, InvoiceRecord, InvoiceReview
