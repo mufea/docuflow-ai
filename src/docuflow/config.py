@@ -114,6 +114,7 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = Field(default=30, alias="AI_TIMEOUT_SECONDS")
     ai_max_input_chars: int = Field(default=120_000, alias="AI_MAX_INPUT_CHARS")
     ocr_enabled: bool = Field(default=True, alias="OCR_ENABLED")
+    ocr_timeout_seconds: int = Field(default=120, ge=1, le=3600, alias="OCR_TIMEOUT_SECONDS")
 
     stripe_secret_key: SecretStr | None = Field(default=None, alias="STRIPE_SECRET_KEY")
     stripe_webhook_secret: SecretStr | None = Field(default=None, alias="STRIPE_WEBHOOK_SECRET")
