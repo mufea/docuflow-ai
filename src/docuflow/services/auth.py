@@ -126,6 +126,12 @@ class AuthService:
         self.session.commit()
 
     def _issue_email_token(self, user: User, purpose: str) -> None:
+        raw = self.store_email_token(user, purpose)
+        self.session.commit()
+        self.send_email_token(user, purpose, raw)
+
+    def store_email_token(self, user: User, purpose: str) -> str:
+        """Insert an email token in the current transaction. The caller commits."""
         raw = random_token()
         record = EmailToken(
             user_id=user.id,
@@ -134,7 +140,10 @@ class AuthService:
             expires_at=datetime.now(UTC) + timedelta(seconds=self.settings.email_token_ttl_seconds),
         )
         self.session.add(record)
-        self.session.commit()
+        self.session.flush()
+        return raw
+
+    def send_email_token(self, user: User, purpose: str, raw: str) -> None:
         if purpose == "verify":
             link = f"{self.settings.public_web_url}/verify-email?token={raw}"
             subject = "Verify your DocuFlow AI email"

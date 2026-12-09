@@ -8,10 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from docuflow.api.deps import get_db, require_admin, require_admin_csrf
-from docuflow.api.schemas import PaymentSettingsUpdate, TopupReviewRequest
+from docuflow.api.schemas import AdminUserUpdate, PaymentSettingsUpdate, TopupReviewRequest
 from docuflow.billing.ledger import CreditService
 from docuflow.billing.topups import TopupService
 from docuflow.models import Job, OperationCost, Plan, User
+from docuflow.services.admin_users import AdminUserService, UserStatusFilter
+from docuflow.services.auth import AuthService
+from docuflow.services.documents import DocumentService
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -35,20 +38,85 @@ def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)
     return {"users": users, "jobs": jobs, "failed_jobs": failed, "admin": admin.email}
 
 
+def _client_ip(request: Request) -> str | None:
+    client = request.client
+    if client is None or not client.host:
+        return None
+    return client.host[:64]
+
+
+def _admin_users(request: Request, db: Session) -> AdminUserService:
+    ctx = request.app.state.ctx
+    return AdminUserService(
+        db,
+        documents=DocumentService(db, ctx.storage, ctx.settings),
+        auth=AuthService(db, ctx.settings, ctx.email),
+    )
+
+
 @router.get("/users")
-def users(admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(User).order_by(User.created_at.desc()).limit(200))
-    return [
-        {
-            "id": user.id,
-            "email": user.email,
-            "name": user.name,
-            "role": user.role,
-            "plan_slug": user.plan_slug,
-            "is_active": user.is_active,
-        }
-        for user in rows
-    ]
+def users(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=320),
+    status: UserStatusFilter | None = Query(default=None),
+    plan: str | None = Query(default=None, max_length=32),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    return AdminUserService(db).list_users(q=q, status=status, plan=plan, page=page, page_size=page_size)
+
+
+@router.get("/users/{user_id}")
+def user_detail(user_id: str, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+    return AdminUserService(db).get_user(user_id)
+
+
+@router.patch("/users/{user_id}")
+def update_user(
+    user_id: str,
+    payload: AdminUserUpdate,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    return _admin_users(request, db).update_user(
+        admin,
+        user_id,
+        name=payload.name,
+        email=str(payload.email) if payload.email is not None else None,
+        ip_address=_client_ip(request),
+    )
+
+
+@router.post("/users/{user_id}/block")
+def block_user(
+    user_id: str,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    return _admin_users(request, db).block_user(admin, user_id, ip_address=_client_ip(request))
+
+
+@router.post("/users/{user_id}/unblock")
+def unblock_user(
+    user_id: str,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    return _admin_users(request, db).unblock_user(admin, user_id, ip_address=_client_ip(request))
+
+
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: str,
+    request: Request,
+    admin: User = Depends(require_admin_csrf),
+    db: Session = Depends(get_db),
+) -> dict:
+    return _admin_users(request, db).delete_user(admin, user_id, ip_address=_client_ip(request))
 
 
 def _iso(value: datetime | None) -> str | None:

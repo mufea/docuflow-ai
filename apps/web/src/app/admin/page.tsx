@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { UserManagement } from "@/components/admin/user-management";
 import { Admin, type AdminJob, type CreditPackage, type CreditTopup, type PaymentSettings } from "@/lib/api";
 import { formatAdminJobStamp } from "@/lib/job-summary";
 import { formatTopupAmount } from "@/lib/money";
@@ -29,7 +30,6 @@ const emptySettings: PaymentSettings = {
 
 export default function AdminPage() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
-  const [users, setUsers] = useState<Array<Record<string, unknown>>>([]);
   const [jobs, setJobs] = useState<AdminJob[]>([]);
   const [jobsPage, setJobsPage] = useState(1);
   const [jobsTotal, setJobsTotal] = useState(0);
@@ -48,13 +48,11 @@ export default function AdminPage() {
   function load() {
     return Promise.all([
       Admin.overview(),
-      Admin.users(),
       Admin.jobs(jobsPage, JOBS_PAGE_SIZE),
       Admin.paymentSettings(),
       Admin.topups(),
-    ]).then(([o, u, j, s, t]) => {
+    ]).then(([o, j, s, t]) => {
       setOverview(o);
-      setUsers(u);
       applyJobsPage(j);
       setSettings(s);
       setTopups(Array.isArray(t) ? t : []);
@@ -62,10 +60,9 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
-    Promise.all([Admin.overview(), Admin.users(), Admin.paymentSettings(), Admin.topups()])
-      .then(([o, u, s, t]) => {
+    Promise.all([Admin.overview(), Admin.paymentSettings(), Admin.topups()])
+      .then(([o, s, t]) => {
         setOverview(o);
-        setUsers(u);
         setSettings(s);
         setTopups(Array.isArray(t) ? t : []);
       })
@@ -317,16 +314,7 @@ export default function AdminPage() {
           )}
         </section>
 
-        <section className="mt-8">
-          <h2 className="font-heading text-xl">Users</h2>
-          <ul className="mt-2 divide-y rounded-3xl bg-card ring-1 ring-foreground/10">
-            {users.map((user) => (
-              <li key={String(user.id)} className="px-4 py-3 text-sm">
-                {String(user.email)} · {String(user.plan_slug)} · {String(user.role)}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <UserManagement />
         <section className="mt-8">
           <h2 className="font-heading text-xl">Jobs</h2>
           <p className="mt-1 text-sm text-muted-foreground">

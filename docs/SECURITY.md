@@ -50,3 +50,13 @@ staging values are **NOT VERIFIED** here.
 ## Retention
 
 Uploads and results expire. Cleanup marks rows deleted first, then removes storage objects through the `storage_deletions` outbox. Expired `in_progress` deletion leases are reclaimed; completion and failure require the claiming owner token. Already-missing objects count as success. Failed object deletes never undelete the document row. Account deletion deletes the user's stored files and revokes sessions.
+
+## Admin user management
+
+Admin user routes require `role=admin`. Mutations also require the CSRF token and, when an `Origin` header is present, an allowed origin. Responses omit password hashes, session tokens, and email tokens.
+
+Blocking sets `is_active` false and revokes every active session. Unblocking does not restore those sessions. `AuthService.user_from_session` (used by `current_user`) returns no user when the account is inactive or `deleted_at` is set, so an old cookie cannot keep calling the API.
+
+Admin delete is a soft delete: `deleted_at` is set, `is_active` becomes false, sessions are revoked, and remaining documents go through the existing `DocumentService.delete` path (row marked deleted, object queued on `storage_deletions`). The user row, credit ledger, top-ups, and subscriptions are not deleted. The email is kept, so it cannot be registered again while the row exists. Self-service deletion still rewrites the email to `deleted-{id}@invalid.local`.
+
+An administrator cannot block or delete themselves. The last remaining active administrator cannot be blocked or deleted. Profile updates cannot change role, plan, or credits. Audit logs record the acting administrator, action, resource, and field changes. They do not record passwords, session cookies, or raw tokens.

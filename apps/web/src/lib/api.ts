@@ -1,3 +1,4 @@
+import { buildAdminUsersQuery, type AdminUser, type AdminUserQuery, type AdminUsersPage } from "./admin-users";
 import { readApiPayload } from "./api-payload";
 
 export type User = {
@@ -239,9 +240,17 @@ export type AdminJobsPage = {
   page_size: number;
 };
 
+export type AdminPlan = {
+  slug: string;
+  name: string;
+  monthly_credits: number;
+  max_file_bytes: number;
+  max_pages: number;
+};
+
 export const Admin = {
   overview: () => api<Record<string, unknown>>("/v1/admin/overview"),
-  users: () => api<Array<Record<string, unknown>>>("/v1/admin/users"),
+  users: (query: AdminUserQuery = {}) => api<AdminUsersPage>(buildAdminUsersQuery(query)),
   jobs: (page = 1, pageSize = 20) =>
     api<AdminJobsPage>(`/v1/admin/jobs?page=${page}&page_size=${pageSize}`),
   paymentSettings: () => api<PaymentSettings>("/v1/admin/payment-settings"),
@@ -253,4 +262,15 @@ export const Admin = {
     api<CreditTopup>(`/v1/admin/topups/${id}/confirm`, { method: "POST", body: JSON.stringify({ note }) }),
   rejectTopup: (id: string, note = "") =>
     api<CreditTopup>(`/v1/admin/topups/${id}/reject`, { method: "POST", body: JSON.stringify({ note }) }),
+  plans: () => api<AdminPlan[]>("/v1/admin/plans"),
+  user: (id: string) => api<AdminUser>(`/v1/admin/users/${encodeURIComponent(id)}`),
+  updateUser: (id: string, body: { name?: string; email?: string }) =>
+    api<AdminUser>(`/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  blockUser: (id: string) => api<AdminUser>(`/v1/admin/users/${encodeURIComponent(id)}/block`, { method: "POST" }),
+  unblockUser: (id: string) =>
+    api<AdminUser>(`/v1/admin/users/${encodeURIComponent(id)}/unblock`, { method: "POST" }),
+  deleteUser: (id: string) => api<AdminUser>(`/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
