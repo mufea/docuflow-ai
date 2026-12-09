@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -38,6 +38,23 @@ class TokenRequest(BaseModel):
 
 class ProfileUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
+
+
+class AdminUserUpdate(BaseModel):
+    """Fields an administrator may change. Role, plan, credits, and secrets are rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, max_length=120)
+    email: EmailStr | None = None
+
+    @model_validator(mode="after")
+    def require_a_change(self) -> AdminUserUpdate:
+        if self.name is None and self.email is None:
+            raise ValueError("Provide a name or email to update.")
+        if self.name is not None and len(self.name.strip()) < 2:
+            raise ValueError("Name must be between 2 and 120 characters.")
+        return self
 
 
 class UserOut(BaseModel):

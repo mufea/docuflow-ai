@@ -15,6 +15,8 @@ uv run pytest -q -m "not integration"
 `uv run pytest -q` also works. Integration tests are skipped unless
 `TEST_DATABASE_URL` is set.
 
+`tests/test_admin_users.py` covers admin user list, search, filters, pagination, edits, CSRF, block, unblock, soft delete, session revocation, last-administrator protection, and preserved credit and payment rows. `apps/web/src/lib/admin-users.test.tsx` covers the user-management query, list states, confirmation copy, and action guards.
+
 ## PostgreSQL integration tests
 
 These cover credit refund transactions, cleanup leases, storage deletion
