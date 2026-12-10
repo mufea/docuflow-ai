@@ -88,7 +88,8 @@ def test_tax_inclusive_formula_does_not_add_tax_twice() -> None:
         total="110.00",
     )
     result = validate_invoice_financials(candidate, _invoice(candidate))
-    assert result.status == "valid"
+    assert result.status == "warning"
+    assert any(item.code == "tax_inclusive_total" for item in result.warnings)
 
 
 def test_rounding_difference_within_currency_tolerance_is_warning() -> None:
