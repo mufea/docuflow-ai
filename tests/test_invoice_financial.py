@@ -205,3 +205,8 @@ def test_line_item_float_is_rejected_even_when_nested() -> None:
                 ]
             }
         )
+
+
+def test_decimal_precision_is_limited_to_six_places() -> None:
+    with pytest.raises(PydanticValidationError):
+        InvoiceExtractionCandidate.model_validate({"subtotal": "0.0000001"})
