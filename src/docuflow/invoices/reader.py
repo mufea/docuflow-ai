@@ -220,7 +220,7 @@ def read_invoice(
             line.source_page = None
 
     invoice_values = candidate.model_dump()
-    tax_treatment = invoice_values.pop("tax_treatment")
+    invoice_values.pop("tax_treatment")
     invoice_values.update(
         {
             "document_id": document_id,
