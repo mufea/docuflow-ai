@@ -194,3 +194,30 @@ def test_mixed_pdf_retains_page_processing_methods(tmp_path: Path) -> None:
     assert result.page_sources[0]["processing_method"] == "native_text"
     assert result.page_sources[1]["processing_method"] == "ocr"
     assert ocr.pdf_calls == [[2]]
+
+
+
+def test_header_only_text_does_not_classify_pdf_as_digital(tmp_path: Path) -> None:
+    import fitz
+
+    source = tmp_path / "header-only.pdf"
+    document = fitz.open()
+    page = document.new_page(width=595, height=842)
+    page.insert_text((72, 35), "HEADER ONLY " + "repeated header content " * 5, fontsize=10)
+    document.save(source)
+    document.close()
+    ai = FakeAIProvider()
+    ocr = FakeOcrEngine()
+
+    result = read_invoice(
+        source,
+        document_id="doc-header",
+        user_id="user-1",
+        ai_provider=ai,
+        ocr_engine=ocr,
+        pdf_engine=PdfEngine(),
+    )
+
+    assert result.invoice.source_type == "scanned_pdf"
+    assert result.page_sources[0]["processing_method"] == "ocr"
+    assert ocr.pdf_calls == [[1]]
