@@ -6,12 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from docuflow.invoices.schemas import (
-    InvoiceData,
-    InvoiceFinding,
-    InvoiceValidation,
-    TaxTreatment,
-)
+from docuflow.invoices.schemas import InvoiceData, InvoiceFinding, InvoiceValidation
 
 if TYPE_CHECKING:
     from docuflow.invoices.schemas import InvoiceExtractionCandidate
@@ -67,12 +62,10 @@ def validate_invoice_financials(
     if candidate.due_date and candidate.document_date and candidate.due_date < candidate.document_date:
         warnings.append(_finding("due_date_before_document_date", "Due date is earlier than document date.", "due_date"))
 
-    if (
-        candidate.total is not None
-        and candidate.total < 0
-        and candidate.document_type != "credit_note"
-    ):
-        warnings.append(_finding("negative_total_non_credit_note", "Negative total on a non-credit-note document.", "total"))
+    if candidate.total is not None and candidate.total < 0 and candidate.document_type != "credit_note":
+        warnings.append(
+            _finding("negative_total_non_credit_note", "Negative total on a non-credit-note document.", "total")
+        )
 
     if tolerance is None:
         not_checked += 1
@@ -82,33 +75,33 @@ def validate_invoice_financials(
         not_checked += 1
     elif candidate.total is None:
         not_checked += 1
-    else:
-        if candidate.tax_treatment == "exclusive":
-            if candidate.tax is None:
-                not_checked += 1
-            else:
-                expected = candidate.subtotal + candidate.tax + candidate.shipping - candidate.discount
-                checked += 1
-                if abs(expected - candidate.total) > tolerance:
-                    errors.append(_finding("total_mismatch", "Header total differs from the exclusive-tax calculation.", "total"))
-                elif expected != candidate.total:
-                    warnings.append(_finding("rounding_within_tolerance", "Header difference is within currency tolerance.", "total"))
+    elif candidate.tax_treatment == "exclusive":
+        if candidate.tax is None:
+            not_checked += 1
         else:
-            expected = candidate.subtotal + candidate.shipping - candidate.discount
+            expected = candidate.subtotal + candidate.tax + candidate.shipping - candidate.discount
             checked += 1
             if abs(expected - candidate.total) > tolerance:
-                errors.append(_finding("total_mismatch", "Header total differs from the inclusive-tax calculation.", "total"))
+                errors.append(_finding("total_mismatch", "Header total differs from the exclusive-tax calculation.", "total"))
             elif expected != candidate.total:
-                warnings.append(_finding("rounding_within_tolerance", "Header difference is within currency tolerance.", "total"))
+                warnings.append(
+                    _finding("rounding_within_tolerance", "Header difference is within currency tolerance.", "total")
+                )
+    else:
+        expected = candidate.subtotal + candidate.shipping - candidate.discount
+        checked += 1
+        if abs(expected - candidate.total) > tolerance:
+            errors.append(_finding("total_mismatch", "Header total differs from the inclusive-tax calculation.", "total"))
+        elif expected != candidate.total:
+            warnings.append(
+                _finding("rounding_within_tolerance", "Header difference is within currency tolerance.", "total")
+            )
 
     for index, item in enumerate(candidate.line_items):
         if item.quantity is None or item.unit_price is None or item.discount is None or item.amount is None:
             not_checked += 1
             continue
-        if tolerance is None:
-            not_checked += 1
-            continue
-        if candidate.tax_treatment not in {"exclusive", "inclusive"}:
+        if tolerance is None or candidate.tax_treatment not in {"exclusive", "inclusive"}:
             not_checked += 1
             continue
         expected_line = item.quantity * item.unit_price - item.discount
@@ -143,9 +136,17 @@ def validate_invoice_financials(
         expected_balance = candidate.amount_paid + candidate.balance_due
         checked += 1
         if abs(expected_balance - candidate.total) > tolerance:
-            errors.append(_finding("payment_balance_mismatch", "Paid amount plus balance due differs from total.", "balance_due"))
+            errors.append(
+                _finding("payment_balance_mismatch", "Paid amount plus balance due differs from total.", "balance_due")
+            )
         elif expected_balance != candidate.total:
-            warnings.append(_finding("payment_rounding_within_tolerance", "Payment balance differs only within currency tolerance.", "balance_due"))
+            warnings.append(
+                _finding(
+                    "payment_rounding_within_tolerance",
+                    "Payment balance differs only within currency tolerance.",
+                    "balance_due",
+                )
+            )
 
     if errors:
         status = "invalid"
