@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from docuflow.invoices.schemas import InvoiceData, InvoiceFinding, InvoiceValidation
+from docuflow.invoices.schemas import InvoiceData, InvoiceFinding, InvoiceValidation, ValidationStatus
 
 if TYPE_CHECKING:
     from docuflow.invoices.schemas import InvoiceExtractionCandidate
@@ -175,6 +175,7 @@ def validate_invoice_financials(
                 )
             )
 
+    status: ValidationStatus
     if errors:
         status = "invalid"
     elif warnings:
