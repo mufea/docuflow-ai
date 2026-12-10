@@ -16,7 +16,6 @@ from docuflow.ocr.engine import OcrEngine
 from docuflow.pdf.engine import PdfEngine
 from docuflow.pdf.sniff import sniff_file
 
-
 _BODY_TEXT_MIN_CHARS = 40
 _PAGE_MARGIN_RATIO = 0.12
 
