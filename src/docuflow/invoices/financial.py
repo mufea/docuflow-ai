@@ -67,6 +67,9 @@ def validate_invoice_financials(
             _finding("negative_total_non_credit_note", "Negative total on a non-credit-note document.", "total")
         )
 
+    if candidate.tax_treatment == "inclusive":
+        warnings.append(_finding("tax_inclusive_total", "Tax-inclusive treatment is retained; tax is not added twice.", "tax"))
+
     if tolerance is None:
         not_checked += 1
     elif candidate.subtotal is None or candidate.shipping is None or candidate.discount is None:
