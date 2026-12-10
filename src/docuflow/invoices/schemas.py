@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -21,8 +21,16 @@ class StrictInvoiceModel(BaseModel):
     def reject_float_decimals(cls, value: object, info):
         field = cls.model_fields.get(info.field_name)
         annotation = field.annotation if field is not None else None
-        if (annotation is Decimal or Decimal in get_args(annotation)) and isinstance(value, float):
-            raise ValueError("Decimal values must not be supplied as floating-point numbers.")
+        if annotation is Decimal or Decimal in get_args(annotation):
+            if isinstance(value, float) or isinstance(value, bool):
+                raise ValueError("Decimal values must not be supplied as floating-point numbers.")
+            if value is not None:
+                try:
+                    decimal_value = value if isinstance(value, Decimal) else Decimal(str(value))
+                except (InvalidOperation, ValueError):
+                    return value
+                if decimal_value.as_tuple().exponent < -6:
+                    raise ValueError("Decimal values may contain at most 6 decimal places.")
         return value
 
 
