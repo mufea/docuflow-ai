@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Literal, get_args
+from typing import get_args, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
