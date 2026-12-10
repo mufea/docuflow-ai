@@ -11,7 +11,7 @@ from docuflow.exceptions import ValidationError
 from docuflow.invoices.reader import read_invoice
 from docuflow.ocr.engine import OcrPage, OcrResult
 from docuflow.pdf.engine import PdfEngine
-from tests.pdf.conftest import write_text_pdf
+from tests.pdf.conftest import write_image_pdf, write_text_pdf
 
 
 class FakeAIProvider:
