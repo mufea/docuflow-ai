@@ -162,3 +162,46 @@ def test_duplicate_fingerprint_requires_all_fields_and_is_user_scoped() -> None:
     assert second is not None
     assert first != second
     assert duplicate_fingerprint(user_id="user-a", **{**args, "document_number": None}) is None
+
+
+
+def test_exclusive_total_mismatch_is_invalid() -> None:
+    candidate = _candidate(total="125.00")
+    result = validate_invoice_financials(candidate, _invoice(candidate))
+    assert result.status == "invalid"
+    assert any(item.code == "total_mismatch" for item in result.errors)
+
+
+def test_line_item_amount_is_checked_deterministically() -> None:
+    candidate = _candidate(
+        line_items=[
+            {
+                "description": "Widget",
+                "quantity": "2",
+                "unit_price": "5.00",
+                "discount": "0.00",
+                "tax": "1.00",
+                "amount": "11.00",
+            }
+        ]
+    )
+    result = validate_invoice_financials(candidate, _invoice(candidate))
+    assert not any(item.code == "line_amount_mismatch" for item in result.errors)
+
+
+def test_line_item_float_is_rejected_even_when_nested() -> None:
+    with pytest.raises(PydanticValidationError):
+        InvoiceExtractionCandidate.model_validate(
+            {
+                "line_items": [
+                    {
+                        "description": "Widget",
+                        "quantity": "2",
+                        "unit_price": "5.00",
+                        "discount": "0.00",
+                        "tax": "1.00",
+                        "amount": 11.0,
+                    }
+                ]
+            }
+        )
