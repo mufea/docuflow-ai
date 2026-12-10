@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -28,7 +28,7 @@ class StrictInvoiceModel(BaseModel):
                     decimal_value = value if isinstance(value, Decimal) else Decimal(str(value))
                 except (InvalidOperation, ValueError):
                     return value
-                if decimal_value.as_tuple().exponent < -6:
+                if cast(int, decimal_value.as_tuple().exponent) < -6:
                     raise ValueError("Decimal values may contain at most 6 decimal places.")
         return value
 
