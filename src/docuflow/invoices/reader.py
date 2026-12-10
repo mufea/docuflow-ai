@@ -253,7 +253,7 @@ def read_invoice(
                 source_pages=source_pages,
             )
         )
-        if validation.status == "valid":
+        if validation.status != "invalid":
             validation.status = "warning"
 
     invoice.validation = validation
