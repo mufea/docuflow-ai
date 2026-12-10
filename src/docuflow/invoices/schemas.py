@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -19,9 +19,9 @@ class StrictInvoiceModel(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def reject_float_decimals(cls, value: object, info):
-        # Monetary/quantity Decimal values must arrive as strings or integers.
         field = cls.model_fields.get(info.field_name)
-        if field is not None and field.annotation is Decimal and isinstance(value, float):
+        annotation = field.annotation if field is not None else None
+        if (annotation is Decimal or Decimal in get_args(annotation)) and isinstance(value, float):
             raise ValueError("Decimal values must not be supplied as floating-point numbers.")
         return value
 
@@ -72,11 +72,7 @@ class InvoiceExtractionMetadata(StrictInvoiceModel):
 
 
 class InvoiceData(StrictInvoiceModel):
-    """Canonical, provider-neutral invoice/receipt payload, schema version 1.
-
-    Missing values remain None; monetary and quantity values use Decimal.
-    Human corrections are stored separately from the extraction snapshot.
-    """
+    """Canonical, provider-neutral invoice/receipt payload, schema version 1."""
 
     schema_version: Literal["1"] = "1"
     id: str | None = None
@@ -108,7 +104,7 @@ class InvoiceData(StrictInvoiceModel):
 
 
 class InvoiceExtractionCandidate(StrictInvoiceModel):
-    """Closed AI extraction contract. tax_treatment is transient and not persisted."""
+    """Closed AI extraction contract; tax_treatment is transient and not persisted."""
 
     document_type: DocumentType = "unknown"
     document_number: str | None = None
