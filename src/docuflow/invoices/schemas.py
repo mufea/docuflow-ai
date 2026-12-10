@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import get_args, Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-
 
 DocumentType = Literal["invoice", "receipt", "credit_note", "unknown"]
 SourceType = Literal["image", "digital_pdf", "scanned_pdf", "mixed_pdf", "unknown"]
