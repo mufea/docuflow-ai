@@ -91,7 +91,6 @@ def _read_pdf_pages(
     extracted = pdf_engine.extract_text(source, password=password)
     native_by_page: dict[int, str] = {}
     ocr_page_numbers: list[int] = []
-    empty_pages: set[int] = set()
 
     document = fitz.open(source.as_posix())
     try:
@@ -110,7 +109,6 @@ def _read_pdf_pages(
             has_drawings = bool(page.get_drawings())
             has_any_text = bool(full_text.strip())
             if not has_image and not has_drawings and not has_any_text:
-                empty_pages.add(page_no)
                 continue
             ocr_page_numbers.append(page_no)
     finally:
