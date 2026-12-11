@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -178,13 +178,6 @@ class InvoiceCorrectionRequest(BaseModel):
     expected_version: int = Field(ge=1)
     changes: dict[str, Any]
     note: str | None = Field(default=None, max_length=2000)
-
-    @field_validator("changes")
-    @classmethod
-    def require_changes(cls, value: dict[str, Any]) -> dict[str, Any]:
-        if not value:
-            raise ValueError("Provide at least one invoice field to correct.")
-        return value
 
 
 class InvoiceLineItemOut(BaseModel):
