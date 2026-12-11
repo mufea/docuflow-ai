@@ -21,6 +21,7 @@ from docuflow.exceptions import (
     UnsupportedFormatError,
     UnsupportedOperationError,
 )
+from docuflow.invoices.reader import InvoiceReadResult, read_invoice
 from docuflow.jobs.completion import complete_job_if_processing
 from docuflow.jobs.heartbeat import ProcessingHeartbeat, touch_processing_heartbeat
 from docuflow.jobs.refunds import fail_job_and_refund
@@ -30,6 +31,7 @@ from docuflow.pdf.engine import PdfEngine
 from docuflow.pdf.sniff import sniff_file
 from docuflow.pdf.workdir import work_directory
 from docuflow.services.documents import DocumentService
+from docuflow.services.invoices import InvoicePersistenceService
 from docuflow.storage.base import ObjectStorage
 
 logger = logging.getLogger("docuflow.jobs")
@@ -154,16 +156,25 @@ class JobRunner:
             self._mark_progress(session, job.id, 25)
             if not touch_processing_heartbeat(self.session_factory, job.id):
                 raise JobStateError("Job is no longer processing.")
+            invoice_results: list[InvoiceReadResult] | None = None
             with ProcessingHeartbeat(
                 self.session_factory,
                 job.id,
                 interval_seconds=self.settings.job_heartbeat_seconds,
             ) as beat:
-                outputs, extra = self._run_operation(job, local_paths, work, password)
+                outputs: list[Path] = []
+                extra: dict[str, Any] = {}
+                if job.operation == "read_invoice":
+                    invoice_results = self._extract_invoices(user, docs, local_paths, password)
+                else:
+                    outputs, extra = self._run_operation(job, local_paths, work, password)
                 still_owned = beat.owned
             if not still_owned or not touch_processing_heartbeat(self.session_factory, job.id):
                 raise JobStateError("Job is no longer processing.")
             self._mark_progress(session, job.id, 80)
+            invoice_ids: list[str] | None = None
+            if invoice_results is not None:
+                invoice_ids = self._persist_invoices(session, job, user, invoice_results)
             result_ids: list[str] = []
             stored_names: list[str] = []
             for output in outputs:
@@ -177,8 +188,61 @@ class JobRunner:
                 result_ids.append(stored.id)
                 stored_names.append(stored.original_filename)
             job.result_document_ids = result_ids
+            if invoice_ids is not None:
+                return {"invoice_ids": invoice_ids}
             extra["result_files"] = stored_names
             return extra
+
+    def _extract_invoices(
+        self,
+        user: User,
+        docs: list[Document | None],
+        local_paths: list[Path],
+        password: str | None,
+    ) -> list[InvoiceReadResult]:
+        results: list[InvoiceReadResult] = []
+        for doc, path in zip(docs, local_paths, strict=True):
+            if doc is None:
+                raise UnsupportedOperationError("One or more input documents are missing.")
+            results.append(
+                read_invoice(
+                    path,
+                    document_id=doc.id,
+                    user_id=user.id,
+                    ai_provider=self.ai,
+                    ocr_engine=self.ocr,
+                    pdf_engine=self.engine,
+                    password=password,
+                )
+            )
+        return results
+
+    def _persist_invoices(
+        self,
+        session: Session,
+        job: Job,
+        user: User,
+        results: list[InvoiceReadResult],
+    ) -> list[str]:
+        service = InvoicePersistenceService(session)
+        document_ids = [result.invoice.document_id for result in results]
+        batch = service.create_batch(
+            user,
+            document_ids=document_ids,
+            idempotency_key=job.id,
+            commit=False,
+        )
+        invoice_ids: list[str] = []
+        for result in results:
+            record = service.persist_extraction(
+                user,
+                batch_id=batch.id,
+                document_id=result.invoice.document_id,
+                result=result,
+                commit=False,
+            )
+            invoice_ids.append(record.id)
+        return invoice_ids
 
     def _run_operation(
         self,

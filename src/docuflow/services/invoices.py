@@ -30,9 +30,11 @@ _IDEMPOTENCY_KEY_MAX = 80
 class InvoicePersistenceService:
     """Persist one invoice and its line items for a batch the caller already owns.
 
-    The service commits its own transaction. A failure rolls that transaction back, so a
-    record is never stored without its line items. Repeated persistence of the same batch
-    and document returns the original row and does not rewrite the extraction snapshot.
+    By default the service commits its own transaction. Pass ``commit=False`` to flush into
+    the caller's transaction, which is how the job runner keeps the invoice in the same
+    commit as job completion. A failure of a self-committed write rolls that transaction
+    back, so a record is never stored without its line items. Repeated persistence of the
+    same batch and document returns the original row and does not rewrite the extraction snapshot.
     """
 
     def __init__(self, session: Session) -> None:
@@ -45,6 +47,7 @@ class InvoicePersistenceService:
         document_ids: list[str],
         idempotency_key: str | None = None,
         options: dict[str, Any] | None = None,
+        commit: bool = True,
     ) -> InvoiceBatch:
         self._validate_document_ids(document_ids)
         request_options = self._validate_options(options)
@@ -68,8 +71,13 @@ class InvoicePersistenceService:
         )
         try:
             self.session.add(batch)
-            self.session.commit()
+            if commit:
+                self.session.commit()
+            else:
+                self.session.flush()
         except IntegrityError:
+            if not commit:
+                raise
             self.session.rollback()
             if idempotency_key is None:
                 raise
@@ -88,6 +96,7 @@ class InvoicePersistenceService:
         batch_id: str,
         document_id: str,
         result: InvoiceReadResult,
+        commit: bool = True,
     ) -> InvoiceRecord:
         batch = self._owned_batch(owner, batch_id)
         document = self._owned_document(owner, document_id)
@@ -109,15 +118,21 @@ class InvoicePersistenceService:
             for position, line in enumerate(invoice.line_items):
                 self.session.add(self._build_line(record.id, position, line))
             self._mark_processed(batch)
-            self.session.commit()
+            if commit:
+                self.session.commit()
+            else:
+                self.session.flush()
         except IntegrityError:
+            if not commit:
+                raise
             self.session.rollback()
             raced = self._existing_record(batch.id, document.id)
             if raced is not None:
                 return raced
             raise
         except Exception:
-            self.session.rollback()
+            if commit:
+                self.session.rollback()
             raise
         self.session.refresh(record)
         self.session.refresh(batch)
