@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import uuid
 
 from fastapi.testclient import TestClient
 
@@ -176,11 +176,16 @@ def test_invoice_review_pagination_is_bounded(client: TestClient, app) -> None:
     assert first.json()["page_size"] == 1
     assert client.get(f"/v1/invoices/{invoice_id}/reviews?page_size=101").status_code == 422
 
-def test_invoice_correct_rejects_empty_changes_without_mutation(client: TestClient, app) -> None:
+def test_invoice_correct_allows_empty_changes_and_records_noop_review(client: TestClient, app) -> None:
     _, invoice_id = _invoice(app)
     register_and_login(client, "invoice-owner@example.com")
     csrf = client.cookies.get("df_csrf")
     headers = {"X-CSRF-Token": csrf, "Origin": "http://testserver"}
+
+    before = client.get(f"/v1/invoices/{invoice_id}")
+    assert before.status_code == 200
+    original_total = before.json()["total"]
+    original_notes = before.json()["notes"]
 
     response = client.post(
         f"/v1/invoices/{invoice_id}/correct",
@@ -188,11 +193,15 @@ def test_invoice_correct_rejects_empty_changes_without_mutation(client: TestClie
         headers=headers,
     )
 
-    assert response.status_code == 422
-    invoice = client.get(f"/v1/invoices/{invoice_id}")
-    assert invoice.status_code == 200
-    assert invoice.json()["review_status"] == "pending"
-    assert invoice.json()["version"] == 1
+    assert response.status_code == 200
+    assert response.json()["review_status"] == "corrected"
+    assert response.json()["version"] == 2
+    assert response.json()["total"] == original_total
+    assert response.json()["notes"] == original_notes
+
     history = client.get(f"/v1/invoices/{invoice_id}/reviews")
     assert history.status_code == 200
-    assert history.json()["total"] == 0
+    assert history.json()["total"] == 1
+    assert history.json()["items"][0]["action"] == "correct"
+    assert history.json()["items"][0]["version"] == 2
+    assert history.json()["items"][0]["changes"] == {"fields": {}}
