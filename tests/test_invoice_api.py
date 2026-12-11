@@ -175,3 +175,24 @@ def test_invoice_review_pagination_is_bounded(client: TestClient, app) -> None:
     assert first.json()["page"] == 1
     assert first.json()["page_size"] == 1
     assert client.get(f"/v1/invoices/{invoice_id}/reviews?page_size=101").status_code == 422
+
+def test_invoice_correct_rejects_empty_changes_without_mutation(client: TestClient, app) -> None:
+    _, invoice_id = _invoice(app)
+    register_and_login(client, "invoice-owner@example.com")
+    csrf = client.cookies.get("df_csrf")
+    headers = {"X-CSRF-Token": csrf, "Origin": "http://testserver"}
+
+    response = client.post(
+        f"/v1/invoices/{invoice_id}/correct",
+        json={"expected_version": 1, "changes": {}},
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+    invoice = client.get(f"/v1/invoices/{invoice_id}")
+    assert invoice.status_code == 200
+    assert invoice.json()["review_status"] == "pending"
+    assert invoice.json()["version"] == 1
+    history = client.get(f"/v1/invoices/{invoice_id}/reviews")
+    assert history.status_code == 200
+    assert history.json()["total"] == 0
