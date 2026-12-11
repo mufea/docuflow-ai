@@ -61,7 +61,7 @@ def test_ledger_pagination(client: TestClient) -> None:
             session.add(
                 CreditLedger(
                     user_id=buyer.id,
-                    amount=index + 1,
+                    amount=-(index + 1),
                     entry_type="settle",
                     description=f"entry-{index}",
                     created_at=start + timedelta(minutes=index),

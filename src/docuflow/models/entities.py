@@ -12,16 +12,20 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from docuflow.billing.domain import LEDGER_AMOUNT_SQL, LEDGER_ENTRY_TYPE_SQL
 from docuflow.db import Base
+from docuflow.exceptions import ConflictError
 
 
 def new_id() -> str:
@@ -141,7 +145,17 @@ class Job(Base):
 
 
 class CreditAccount(Base):
+    """Tenant credit wallet. Available credits are balance minus reserved."""
+
     __tablename__ = "credit_accounts"
+    __table_args__ = (
+        CheckConstraint("balance >= 0", name="ck_credit_account_balance_nonnegative"),
+        CheckConstraint("reserved >= 0", name="ck_credit_account_reserved_nonnegative"),
+        CheckConstraint("reserved <= balance", name="ck_credit_account_available_nonnegative"),
+        CheckConstraint("period_allowance >= 0", name="ck_credit_account_period_allowance_nonnegative"),
+        CheckConstraint("period_used >= 0", name="ck_credit_account_period_used_nonnegative"),
+        CheckConstraint("version >= 1", name="ck_credit_account_version_positive"),
+    )
 
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     balance: Mapped[int] = mapped_column(Integer, default=0)
@@ -150,13 +164,25 @@ class CreditAccount(Base):
     period_used: Mapped[int] = mapped_column(Integer, default=0)
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     version: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped[User] = relationship(back_populates="credit_account")
 
+    @property
+    def available(self) -> int:
+        return self.balance - self.reserved
+
 
 class CreditLedger(Base):
+    """Append-only credit ledger row. Application services cannot update or delete it."""
+
     __tablename__ = "credit_ledger"
-    __table_args__ = (UniqueConstraint("idempotency_key", name="uq_ledger_idempotency"),)
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_ledger_idempotency"),
+        CheckConstraint(LEDGER_ENTRY_TYPE_SQL, name="ck_credit_ledger_entry_type"),
+        CheckConstraint(LEDGER_AMOUNT_SQL, name="ck_credit_ledger_amount_sign"),
+        Index("ix_credit_ledger_user_created", "user_id", "created_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -167,6 +193,16 @@ class CreditLedger(Base):
     description: Mapped[str] = mapped_column(String(255), default="")
     idempotency_key: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+@event.listens_for(CreditLedger, "before_update")
+def _reject_credit_ledger_update(_mapper: object, _connection: object, _target: object) -> None:
+    raise ConflictError("Credit ledger entries cannot be modified.")
+
+
+@event.listens_for(CreditLedger, "before_delete")
+def _reject_credit_ledger_delete(_mapper: object, _connection: object, _target: object) -> None:
+    raise ConflictError("Credit ledger entries cannot be deleted.")
 
 
 class Subscription(Base):
