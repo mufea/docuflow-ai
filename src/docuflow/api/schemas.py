@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
@@ -163,3 +163,84 @@ class PaymentSettingsUpdate(BaseModel):
     paypal_email: str = Field(default="", max_length=320)
     paypal_me_link: str = Field(default="", max_length=300)
     packages: list[dict[str, Any]]
+
+
+class InvoiceAcceptRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    expected_version: int = Field(ge=1)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class InvoiceCorrectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    expected_version: int = Field(ge=1)
+    changes: dict[str, Any]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class InvoiceLineItemOut(BaseModel):
+    id: str
+    position: int
+    description: str
+    sku: str | None
+    quantity: str | None
+    unit: str | None
+    unit_price: str | None
+    discount: str | None
+    tax: str | None
+    amount: str | None
+    source_page: int | None
+
+
+class InvoiceOut(BaseModel):
+    id: str
+    batch_id: str
+    document_id: str
+    schema_version: str
+    document_type: str
+    source_type: str
+    document_number: str | None
+    vendor_name: str | None
+    vendor_tax_id: str | None
+    vendor_address: str | None
+    customer_name: str | None
+    customer_tax_id: str | None
+    customer_address: str | None
+    document_date: date | None
+    due_date: date | None
+    currency: str | None
+    subtotal: str | None
+    discount: str | None
+    tax: str | None
+    shipping: str | None
+    total: str | None
+    amount_paid: str | None
+    balance_due: str | None
+    payment: dict[str, Any]
+    notes: str | None
+    validation_status: str
+    validation_warnings: list[dict[str, Any]]
+    validation_errors: list[dict[str, Any]]
+    review_status: str
+    version: int
+    line_items: list[InvoiceLineItemOut]
+    created_at: datetime | None
+    updated_at: datetime | None
+
+
+class InvoiceReviewOut(BaseModel):
+    id: str
+    action: str
+    changes: dict[str, Any]
+    note: str | None
+    version: int
+    created_at: datetime
+
+
+class InvoiceReviewPage(BaseModel):
+    items: list[InvoiceReviewOut]
+    total: int
+    page: int
+    page_size: int

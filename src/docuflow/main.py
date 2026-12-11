@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, ORJSONResponse
 
 from docuflow.ai.providers import build_ai_provider
 from docuflow.api.deps import AppContext
-from docuflow.api.routes import admin, auth, billing, documents, health, jobs, meta, webhooks
+from docuflow.api.routes import admin, auth, billing, documents, health, invoices, jobs, meta, webhooks
 from docuflow.config import ProductionConfigError, Settings, get_settings
 from docuflow.db import Base, create_engine_from_settings, session_factory
 from docuflow.email.backend import build_email_backend
@@ -123,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(meta.router)
     app.include_router(auth.router)
     app.include_router(documents.router)
+    app.include_router(invoices.router)
     app.include_router(jobs.router)
     app.include_router(billing.router)
     app.include_router(webhooks.router)
