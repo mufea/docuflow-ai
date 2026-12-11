@@ -19,7 +19,7 @@ from docuflow.models import CleanupLease
 
 pytestmark = pytest.mark.integration
 
-HEAD_REVISION = "0005_invoice_domain"
+HEAD_REVISION = "0006_credit_integrity"
 PREVIOUS_REVISION = "0002_runtime_reliability"
 SEEDED_DELETION_ID = "a" * 32
 SEEDED_STORAGE_KEY = "phase95/keep-me.bin"
