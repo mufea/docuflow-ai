@@ -71,17 +71,23 @@ class CreditReservationRecovery:
         reservation = self.session.get(CreditReservation, job_id)
         return self._decide(job, reservation)
 
-    def apply(self, job_id: str, *, commit: bool = False) -> ReservationRecovery:
+    def apply(self, job_id: str, *, commit: bool = False, owner: User | None = None) -> ReservationRecovery:
         """Settle or release one hold when the decision says that is safe.
 
         The job row is locked before the wallet. That is the same order as the
-        runner. A conflicting write rolls back only this attempt.
+        runner. A conflicting write rolls back only this attempt. ``owner``
+        limits the call to that account. The cleanup worker omits it and
+        recovers every tenant.
         """
         job = self.session.scalar(select(Job).where(Job.id == job_id).with_for_update())
         reservation = self.session.scalar(
             select(CreditReservation).where(CreditReservation.job_id == job_id).with_for_update()
         )
         decision = self._decide(job, reservation)
+        refused = self._caller_refused(owner, job, reservation, decision)
+        if refused is not None:
+            self._log(refused)
+            return refused
         if decision.decision.value not in _APPLY:
             self._log(decision)
             return decision
@@ -120,24 +126,29 @@ class CreditReservationRecovery:
         limit: int = 100,
         commit: bool = False,
         heartbeat: Callable[[], bool] | None = None,
+        owner: User | None = None,
     ) -> tuple[ReservationRecovery, ...]:
-        """Recover active holds, oldest first. Age does not select them for release."""
+        """Recover active holds, oldest first. Age does not select them for release.
+
+        Pass ``owner`` to stay inside one account. The cleanup worker omits it.
+        """
         cap = max(0, int(limit))
         if cap == 0:
             return ()
-        rows = list(
-            self.session.scalars(
-                select(CreditReservation)
-                .where(CreditReservation.status == ReservationStatus.ACTIVE.value)
-                .order_by(CreditReservation.created_at.asc(), CreditReservation.job_id.asc())
-                .limit(cap)
-            )
+        query = (
+            select(CreditReservation)
+            .where(CreditReservation.status == ReservationStatus.ACTIVE.value)
+            .order_by(CreditReservation.created_at.asc(), CreditReservation.job_id.asc())
+            .limit(cap)
         )
+        if owner is not None:
+            query = query.where(CreditReservation.user_id == owner.id)
+        rows = list(self.session.scalars(query))
         found: list[ReservationRecovery] = []
         for row in rows:
             if heartbeat is not None and not heartbeat():
                 break
-            found.append(self.apply(row.job_id, commit=commit))
+            found.append(self.apply(row.job_id, commit=commit, owner=owner))
         return tuple(found)
 
     def _post(
@@ -442,6 +453,31 @@ class CreditReservationRecovery:
             job.status,
             RecoveryDecision.NO_ACTION_RUNNING,
             "processing_heartbeat_fresh",
+        )
+
+    @staticmethod
+    def _caller_refused(
+        owner: User | None,
+        job: Job | None,
+        reservation: CreditReservation | None,
+        decision: ReservationRecovery,
+    ) -> ReservationRecovery | None:
+        if owner is None:
+            return None
+        parties: list[str] = []
+        if job is not None:
+            parties.append(job.user_id)
+        if reservation is not None:
+            parties.append(reservation.user_id)
+        if not parties or all(party == owner.id for party in parties):
+            return None
+        return ReservationRecovery(
+            job_id=decision.job_id,
+            user_id=owner.id,
+            reservation_status=None,
+            job_status=None,
+            decision=RecoveryDecision.RECOVERY_BLOCKED,
+            reason="caller_mismatch",
         )
 
     def _ledger(self, job_id: str) -> dict[str, CreditLedger]:

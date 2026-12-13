@@ -242,8 +242,16 @@ def test_conflicting_ledger_and_owner_mismatch_are_blocked() -> None:
         credits_settled=0,
     )
     session.add(mismatched)
-    session.commit()
-    CreditService(session).reserve(user, 3, job_id="job-cross")
+    CreditService(session).ensure_account(user)
+    session.add(
+        CreditReservation(
+            job_id="job-cross",
+            user_id=user.id,
+            amount=3,
+            status="active",
+            settled_amount=0,
+        )
+    )
     session.commit()
     recovery = _recovery(session)
     conflict = recovery.apply("job-both", commit=True)

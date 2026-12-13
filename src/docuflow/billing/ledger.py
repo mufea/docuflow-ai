@@ -19,7 +19,7 @@ from docuflow.billing.domain import (
 from docuflow.billing.plans import PricingPolicy
 from docuflow.billing.wallet import insert_credit_account
 from docuflow.exceptions import ConflictError, InsufficientCreditsError, ValidationError
-from docuflow.models import CreditAccount, CreditLedger, CreditReservation, Plan, User
+from docuflow.models import CreditAccount, CreditLedger, CreditReservation, Job, Plan, User
 
 logger = logging.getLogger("docuflow.billing")
 
@@ -90,6 +90,7 @@ class CreditService:
         if checked < 0:
             raise ConflictError("Cannot reserve a negative credit amount.")
         reference = require_job_reference(job_id)
+        self._require_job_owner(user, reference)
         account = self.ensure_account(user)
         self._lock(account)
         if checked == 0:
@@ -146,6 +147,7 @@ class CreditService:
         if checked < 0:
             raise ValidationError("A credit settlement cannot be negative.")
         reference = require_job_reference(job_id)
+        self._require_job_owner(user, reference)
         account = self.ensure_account(user)
         self._lock(account)
         settle_key = f"settle:{reference}"
@@ -216,6 +218,7 @@ class CreditService:
         if not self.policy.refund_failed_jobs or checked <= 0:
             return RefundResult(skipped=True)
         reference = require_job_reference(job_id)
+        self._require_job_owner(user, reference)
         account = self.ensure_account(user)
         self._lock(account)
         if self._ledger_row(f"settle:{reference}") is not None:
@@ -342,6 +345,16 @@ class CreditService:
             )
         )
         return row is not None
+
+    def _require_job_owner(self, user: User, job_id: str) -> None:
+        """Reject a financial operation aimed at another account's job.
+
+        A missing job row is left unchanged so a deleted job can still be
+        reconciled. A row that exists must belong to this wallet.
+        """
+        job = self.session.get(Job, job_id)
+        if job is not None and job.user_id != user.id:
+            raise ConflictError("This job belongs to another account.")
 
     def _lock(self, account: CreditAccount) -> None:
         self._lock_user(account.user_id)
