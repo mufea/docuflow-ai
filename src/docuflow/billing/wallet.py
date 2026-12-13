@@ -37,7 +37,8 @@ class CreditWalletService:
             period_used=0,
             version=1,
         )
-        account = CreditAccount(
+        insert_credit_account(
+            self.session,
             user_id=owner.id,
             balance=balance,
             reserved=reserved,
@@ -46,9 +47,10 @@ class CreditWalletService:
             version=version,
             period_start=datetime.now(UTC),
         )
-        self.session.add(account)
-        self.session.flush()
-        return account
+        created = self.session.get(CreditAccount, owner.id)
+        if created is None:
+            raise ConflictError("Credit wallet could not be opened.")
+        return created
 
     def get_wallet(self, owner: User) -> CreditAccount:
         account = self.session.get(CreditAccount, owner.id)
@@ -127,3 +129,49 @@ class CreditWalletService:
         )
         if not same:
             raise ConflictError("Ledger transaction identifier is already used.")
+
+
+def insert_credit_account(
+    session: Session,
+    *,
+    user_id: str,
+    balance: int,
+    reserved: int,
+    period_allowance: int,
+    period_used: int,
+    version: int,
+    period_start: datetime,
+) -> None:
+    """Insert one wallet row. A concurrent insert for the same tenant does nothing."""
+    checked_balance, checked_reserved, checked_allowance, checked_used, checked_version = validate_wallet_counts(
+        balance=balance,
+        reserved=reserved,
+        period_allowance=period_allowance,
+        period_used=period_used,
+        version=version,
+    )
+    values = {
+        "user_id": user_id,
+        "balance": checked_balance,
+        "reserved": checked_reserved,
+        "period_allowance": checked_allowance,
+        "period_used": checked_used,
+        "version": checked_version,
+        "period_start": period_start,
+        "created_at": datetime.now(UTC),
+    }
+    bind = session.get_bind()
+    dialect_name = bind.dialect.name if bind is not None else ""
+    if dialect_name == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+        session.execute(pg_insert(CreditAccount).values(**values).on_conflict_do_nothing(index_elements=["user_id"]))
+        return
+    if dialect_name == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+        session.execute(
+            sqlite_insert(CreditAccount).values(**values).on_conflict_do_nothing(index_elements=["user_id"])
+        )
+        return
+    raise ConflictError("Credit wallets require PostgreSQL or SQLite.")

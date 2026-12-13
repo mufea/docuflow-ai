@@ -75,8 +75,8 @@ DEFAULT_OPERATION_COSTS = {
 @dataclass(frozen=True)
 class PricingPolicy:
     """Failed jobs refund reserved credits. Successful jobs settle the reserved amount.
-    Duplicate charges are prevented by ledger idempotency keys. Negative balances are
-    forbidden unless ALLOW_NEGATIVE_CREDITS is explicitly enabled.
+    Duplicate charges are prevented by ledger idempotency keys. Balances stay
+    non-negative. ALLOW_NEGATIVE_CREDITS=true is rejected at startup.
     """
 
     refund_failed_jobs: bool = True

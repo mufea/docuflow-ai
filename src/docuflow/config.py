@@ -146,6 +146,12 @@ class Settings(BaseSettings):
         return normalize_database_url(value)
 
     @model_validator(mode="after")
+    def _reject_negative_credits(self) -> Settings:
+        if self.allow_negative_credits:
+            raise ValueError("ALLOW_NEGATIVE_CREDITS=true is not permitted.")
+        return self
+
+    @model_validator(mode="after")
     def _fill_render_public_api_url(self) -> Settings:
         render_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
         if render_url and (

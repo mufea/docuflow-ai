@@ -6,7 +6,9 @@ settle, refund, or price an operation.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 from docuflow.exceptions import ValidationError
@@ -27,6 +29,14 @@ class LedgerEntryType(StrEnum):
     REFUND_RESERVE = "refund_reserve"
 
 
+class ReservationStatus(StrEnum):
+    """One job's credit hold. The aggregate wallet reserved count is the sum of active holds."""
+
+    ACTIVE = "active"
+    SETTLED = "settled"
+    REFUNDED = "refunded"
+
+
 ADDITION_ENTRY_TYPES = frozenset({LedgerEntryType.GRANT})
 DEDUCTION_ENTRY_TYPES = frozenset({LedgerEntryType.SETTLE})
 MARKER_ENTRY_TYPES = frozenset(
@@ -38,11 +48,12 @@ MARKER_ENTRY_TYPES = frozenset(
 )
 
 
-def _sql_values(entry_types: frozenset[LedgerEntryType] | tuple[LedgerEntryType, ...]) -> str:
+def _sql_values(entry_types: frozenset[LedgerEntryType] | frozenset[ReservationStatus]) -> str:
     ordered = tuple(sorted((item.value for item in entry_types), key=str))
     return ", ".join(f"'{value}'" for value in ordered)
 
 
+RESERVATION_STATUS_SQL = f"status IN ({_sql_values(frozenset(ReservationStatus))})"
 LEDGER_ENTRY_TYPE_SQL = f"entry_type IN ({_sql_values(frozenset(LedgerEntryType))})"
 LEDGER_AMOUNT_SQL = (
     f"(entry_type = '{LedgerEntryType.GRANT.value}' AND amount >= 0) "
@@ -83,6 +94,31 @@ def validate_wallet_counts(
     if checked_version < 1:
         raise ValidationError("Wallet version must be at least 1.")
     return checked_balance, checked_reserved, checked_allowance, checked_used, checked_version
+
+
+def month_grant_key(user_id: str, period_start: datetime) -> str:
+    """Idempotency key for one tenant's allowance in one calendar month."""
+    if not isinstance(user_id, str) or user_id.strip() == "" or user_id != user_id.strip():
+        raise ValidationError("Wallet owner reference is invalid.")
+    return f"grant:{user_id}:{period_start.strftime('%Y-%m')}"
+
+
+def admin_grant_idempotency_key(*, admin_id: str, user_id: str, reason: str, amount: int) -> str:
+    """Tenant-qualified admin grant key that always fits the ledger key column."""
+    checked_amount = require_credit_integer(amount, field="Grant amount")
+    if checked_amount <= 0:
+        raise ValidationError("Grant amount must be positive.")
+    for label, value in (("Administrator reference", admin_id), ("Wallet owner reference", user_id)):
+        if not isinstance(value, str) or value.strip() == "" or value != value.strip():
+            raise ValidationError(f"{label} is invalid.")
+    if not isinstance(reason, str) or reason.strip() == "":
+        raise ValidationError("Grant reason is required.")
+    payload = f"{admin_id}\n{user_id}\n{reason}\n{checked_amount}"
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    key = f"admin-grant:{user_id}:{digest[:40]}"
+    if len(key) > _IDEMPOTENCY_KEY_MAX:
+        raise ValidationError("Ledger transaction identifier is too long.")
+    return key
 
 
 def available_credits(balance: int, reserved: int) -> int:
@@ -178,6 +214,14 @@ def _require_description(value: object) -> str:
     if len(value) > _DESCRIPTION_MAX:
         raise ValidationError("Ledger description is too long.")
     return value
+
+
+def require_job_reference(value: object) -> str:
+    """Return a job id that can be stored on a ledger row or reservation."""
+    checked = _optional_reference(value, field="Job reference", limit=_JOB_ID_MAX)
+    if checked is None:
+        raise ValidationError("Job reference is required.")
+    return checked
 
 
 def _optional_reference(value: object, *, field: str, limit: int) -> str | None:

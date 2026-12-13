@@ -77,7 +77,7 @@ The admin dashboard manages the existing `users` table. There is no second accou
 
 ## Credits
 
-Balances are integers. `available = balance - reserved`. Ledger idempotency keys prevent double charges on retries. Failed jobs refund reservations in the same database transaction as the `failed` status write. Duplicate refunds are no-ops (`refund:{job_id}`). Negative balances are rejected unless `ALLOW_NEGATIVE_CREDITS` is explicitly true (default false).
+Balances are integers. `available = balance - reserved`. Ledger idempotency keys prevent double charges on retries. Failed jobs refund reservations in the same database transaction as the `failed` status write. Duplicate refunds are no-ops (`refund:{job_id}`). Negative balances are rejected. `ALLOW_NEGATIVE_CREDITS=true` is rejected at startup.
 
 ## AI
 

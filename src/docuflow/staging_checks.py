@@ -13,7 +13,7 @@ from docuflow.dsn import normalize_database_url
 
 CheckStatus = Literal["PASS", "FAIL", "SKIPPED", "NOT EXECUTED"]
 
-EXPECTED_ALEMBIC_HEAD = "0006_credit_integrity"
+EXPECTED_ALEMBIC_HEAD = "0007_credit_service_hardening"
 EXPECTED_PREVIOUS_REVISION = "0002_runtime_reliability"
 QUEUED_RECOVERY_LIMIT_REQUIRED = 100
 

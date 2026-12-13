@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from docuflow.api.deps import get_db, require_admin, require_admin_csrf
 from docuflow.api.schemas import AdminUserUpdate, PaymentSettingsUpdate, TopupReviewRequest
+from docuflow.billing.domain import admin_grant_idempotency_key
 from docuflow.billing.ledger import CreditService
 from docuflow.billing.topups import TopupService
 from docuflow.models import Job, OperationCost, Plan, User
@@ -173,7 +174,12 @@ def grant_credits(payload: CreditAdjust, admin: User = Depends(require_admin), d
         user,
         payload.amount,
         reason=f"admin:{admin.id}:{payload.reason}",
-        idempotency_key=f"admin-grant:{admin.id}:{user.id}:{payload.reason}:{payload.amount}",
+        idempotency_key=admin_grant_idempotency_key(
+            admin_id=admin.id,
+            user_id=user.id,
+            reason=payload.reason,
+            amount=payload.amount,
+        ),
     )
     db.commit()
     return {"ok": True}
