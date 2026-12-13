@@ -12,7 +12,15 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from docuflow.billing.domain import LEDGER_AMOUNT_SQL, LEDGER_ENTRY_TYPE_SQL
+# Frozen at the moment this revision was applied. Do not import live domain SQL.
+_LEDGER_ENTRY_TYPE_SQL = (
+    "entry_type IN ('grant', 'refund_reserve', 'release_reserve', 'reserve', 'settle')"
+)
+_LEDGER_AMOUNT_SQL = (
+    "(entry_type = 'grant' AND amount >= 0) "
+    "OR (entry_type = 'settle' AND amount <= 0) "
+    "OR (entry_type IN ('refund_reserve', 'release_reserve', 'reserve') AND amount = 0)"
+)
 
 revision: str = "0006_credit_integrity"
 down_revision: str | None = "0005_invoice_domain"
@@ -28,8 +36,8 @@ _ACCOUNT_CHECKS = (
     ("ck_credit_account_version_positive", "version >= 1"),
 )
 _LEDGER_CHECKS = (
-    ("ck_credit_ledger_entry_type", LEDGER_ENTRY_TYPE_SQL),
-    ("ck_credit_ledger_amount_sign", LEDGER_AMOUNT_SQL),
+    ("ck_credit_ledger_entry_type", _LEDGER_ENTRY_TYPE_SQL),
+    ("ck_credit_ledger_amount_sign", _LEDGER_AMOUNT_SQL),
 )
 
 

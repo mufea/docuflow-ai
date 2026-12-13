@@ -23,7 +23,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from docuflow.billing.domain import LEDGER_AMOUNT_SQL, LEDGER_ENTRY_TYPE_SQL
+from docuflow.billing.domain import LEDGER_AMOUNT_SQL, LEDGER_ENTRY_TYPE_SQL, RESERVATION_STATUS_SQL
 from docuflow.db import Base
 from docuflow.exceptions import ConflictError
 
@@ -185,7 +185,7 @@ class CreditLedger(Base):
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     amount: Mapped[int] = mapped_column(Integer)
     entry_type: Mapped[str] = mapped_column(String(32))
     job_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
@@ -193,6 +193,30 @@ class CreditLedger(Base):
     description: Mapped[str] = mapped_column(String(255), default="")
     idempotency_key: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CreditReservation(Base):
+    """Credits held for one job. ``job_id`` is not a foreign key because jobs can be deleted."""
+
+    __tablename__ = "credit_reservations"
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="ck_credit_reservation_amount_nonnegative"),
+        CheckConstraint("settled_amount >= 0", name="ck_credit_reservation_settled_nonnegative"),
+        CheckConstraint("settled_amount <= amount", name="ck_credit_reservation_settled_within_hold"),
+        CheckConstraint(RESERVATION_STATUS_SQL, name="ck_credit_reservation_status"),
+        CheckConstraint(
+            "(status = 'active' AND settled_amount = 0) OR (status <> 'active')",
+            name="ck_credit_reservation_active_unsettled",
+        ),
+    )
+
+    job_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    settled_amount: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 @event.listens_for(CreditLedger, "before_update")
