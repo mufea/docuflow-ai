@@ -10,6 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from docuflow.billing.recovery import CreditReservationRecovery, RecoveryDecision
 from docuflow.config import Settings
 from docuflow.jobs.clock import as_utc, utc_now
 from docuflow.jobs.heartbeat import stale_processing_clause
@@ -30,6 +31,8 @@ LEASE_MINUTES = 5
 class CleanupStats:
     abandoned_jobs: int = 0
     refunded_credits: int = 0
+    settled_recoveries: int = 0
+    released_recoveries: int = 0
     expired_documents: int = 0
     storage_deleted: int = 0
     storage_failures: int = 0
@@ -42,6 +45,8 @@ class CleanupStats:
         return {
             "abandoned_jobs": self.abandoned_jobs,
             "refunded_credits": self.refunded_credits,
+            "settled_recoveries": self.settled_recoveries,
+            "released_recoveries": self.released_recoveries,
             "expired_documents": self.expired_documents,
             "storage_deleted": self.storage_deleted,
             "storage_failures": self.storage_failures,
@@ -88,6 +93,16 @@ def run_runtime_cleanup(session: Session, storage: ObjectStorage, settings: Sett
             recovered = _refund_stranded_terminal_jobs(session, heartbeat=guard.heartbeat)
             stats.refunded_credits += recovered.refunded_credits
             stats.aborted = stats.aborted or recovered.aborted
+        if _hold(guard, stats):
+            cutoff = utc_now() - timedelta(minutes=stale_minutes)
+            recovery = CreditReservationRecovery(session, heartbeat_fresh_after=cutoff)
+            for item in recovery.recover_active(commit=True, heartbeat=guard.heartbeat):
+                if item.applied and item.decision is RecoveryDecision.SAFE_TO_SETTLE:
+                    stats.settled_recoveries += 1
+                elif item.applied and item.decision is RecoveryDecision.SAFE_TO_RELEASE:
+                    stats.released_recoveries += 1
+            if guard.lost:
+                stats.aborted = True
         documents: DocumentService | None = None
         if _hold(guard, stats):
             documents = DocumentService(session, storage, settings)
@@ -114,10 +129,13 @@ def run_runtime_cleanup(session: Session, storage: ObjectStorage, settings: Sett
             session.rollback()
     stats.duration_ms = int((time.monotonic() - started) * 1000)
     logger.info(
-        "cleanup_finished abandoned_jobs=%s refunded_credits=%s expired_documents=%s "
-        "storage_deleted=%s storage_failures=%s storage_retries=%s duration_ms=%s aborted=%s",
+        "cleanup_finished abandoned_jobs=%s refunded_credits=%s settled_recoveries=%s "
+        "released_recoveries=%s expired_documents=%s storage_deleted=%s storage_failures=%s "
+        "storage_retries=%s duration_ms=%s aborted=%s",
         stats.abandoned_jobs,
         stats.refunded_credits,
+        stats.settled_recoveries,
+        stats.released_recoveries,
         stats.expired_documents,
         stats.storage_deleted,
         stats.storage_failures,
