@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from docuflow.billing.ledger import CreditService
@@ -12,6 +13,15 @@ from docuflow.exceptions import AuthorizationError, ConflictError, JobStateError
 from docuflow.jobs.operations import JOB_OPERATIONS
 from docuflow.models import Job, OperationCost, Plan, User
 from docuflow.services.documents import DocumentService
+
+
+def _is_unique_violation(exc: IntegrityError) -> bool:
+    origin = exc.orig
+    sqlstate = getattr(origin, "sqlstate", None) or getattr(origin, "pgcode", None)
+    if sqlstate == "23505":
+        return True
+    message = str(origin).lower()
+    return "unique" in message and "idempotency" in message
 
 
 class JobService:
@@ -32,10 +42,9 @@ class JobService:
         if operation not in JOB_OPERATIONS:
             raise ValidationError("Unknown processing operation.")
         if idempotency_key:
-            existing = self.session.scalar(
-                select(Job).where(Job.user_id == user.id, Job.idempotency_key == idempotency_key)
-            )
-            if existing:
+            existing = self._job_for_key(user.id, idempotency_key)
+            if existing is not None:
+                self._require_same_job_request(existing, operation=operation, document_ids=document_ids, params=params)
                 return existing
         docs = [self.documents.get_owned(user, item) for item in document_ids]
         if not docs:
@@ -57,12 +66,37 @@ class JobService:
             idempotency_key=idempotency_key,
             credits_reserved=cost,
         )
-        self.session.add(job)
-        self.session.flush()
+        try:
+            with self.session.begin_nested():
+                self.session.add(job)
+                self.session.flush()
+        except IntegrityError as exc:
+            if idempotency_key is None or not _is_unique_violation(exc):
+                raise
+            raced = self._job_for_key(user.id, idempotency_key)
+            if raced is None:
+                raise
+            self._require_same_job_request(raced, operation=operation, document_ids=document_ids, params=params)
+            return raced
         CreditService(self.session).reserve(user, cost, job_id=job.id)
         self.session.commit()
         self.session.refresh(job)
         return job
+
+    def _job_for_key(self, user_id: str, idempotency_key: str) -> Job | None:
+        return self.session.scalar(select(Job).where(Job.user_id == user_id, Job.idempotency_key == idempotency_key))
+
+    @staticmethod
+    def _require_same_job_request(
+        job: Job, *, operation: str, document_ids: list[str], params: dict[str, object]
+    ) -> None:
+        same = (
+            job.operation == operation
+            and list(job.input_document_ids or []) == list(document_ids)
+            and dict(job.params or {}) == dict(params)
+        )
+        if not same:
+            raise ConflictError("A job with this idempotency key already exists.")
 
     def get_owned(self, user: User, job_id: str) -> Job:
         job = self.session.get(Job, job_id)
@@ -77,11 +111,7 @@ class JobService:
         total = self.session.scalar(select(func.count()).select_from(Job).where(owned)) or 0
         rows = list(
             self.session.scalars(
-                select(Job)
-                .where(owned)
-                .order_by(Job.created_at.desc())
-                .offset((page - 1) * page_size)
-                .limit(page_size)
+                select(Job).where(owned).order_by(Job.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
             )
         )
         return rows, total

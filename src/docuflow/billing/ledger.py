@@ -38,6 +38,30 @@ class RefundResult:
 
 
 class CreditService:
+    """Post one tenant's wallet, ledger, and reservation changes.
+
+    Each logical credit operation has one ledger key. ``uq_ledger_idempotency``
+    rejects a second row with that key. A repeat with the same key and the same
+    payload does not change the balance again. A repeat with the same key and a
+    different payload raises ``ConflictError`` before any balance change.
+
+    The keys are ``grant:{user_id}:{YYYY-MM}`` for the monthly allowance, with a
+    legacy ``grant:{user_id}:{YYYY-MM-DD}`` row counting as that same month;
+    ``reserve:{job_id}``; ``settle:{job_id}`` and ``release-settle:{job_id}``;
+    and ``refund:{job_id}``. Explicit grants and payment grants keep the key
+    their caller supplies. A second monthly call does not mint another grant
+    when the plan allowance has changed, and it does not raise. A second refund
+    of the same job is already refunded, including when the requested amount
+    differs, because the refund key identifies the job rather than the amount.
+
+    ``ensure_account`` locks the wallet with ``SELECT ... FOR UPDATE`` before it
+    reads or writes balances, so reservation, settlement, release, and grants
+    for one tenant run one at a time on PostgreSQL. ``version`` counts those
+    writes. It is not a compare-and-swap. The caller commits or rolls back the
+    session, so a balance change is stored with its ledger row and reservation
+    update, or with neither.
+    """
+
     def __init__(self, session: Session, *, policy: PricingPolicy | None = None) -> None:
         self.session = session
         self.policy = policy or PricingPolicy()
