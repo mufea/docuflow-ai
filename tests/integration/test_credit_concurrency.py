@@ -32,6 +32,13 @@ def _account(session: Session, user_id: str) -> CreditAccount:
     return account
 
 
+def _owned_job(session: Session, user: User, job_id: str) -> Job:
+    job = Job(id=job_id, user_id=user.id, operation="extract_text", status="queued")
+    session.add(job)
+    session.commit()
+    return job
+
+
 def _document(session: Session, user: User) -> Document:
     document = Document(
         user_id=user.id,
@@ -54,6 +61,8 @@ def test_postgres_concurrent_reserves_cannot_overspend(
 ) -> None:
     user = _user(pg_session)
     CreditService(pg_session).ensure_account(user)
+    _owned_job(pg_session, user, "job-left")
+    _owned_job(pg_session, user, "job-right")
     pg_session.commit()
     user_id = user.id
     barrier = threading.Barrier(2)
@@ -104,6 +113,7 @@ def test_postgres_concurrent_reserve_of_one_job_is_one_hold(
 ) -> None:
     user = _user(pg_session)
     CreditService(pg_session).ensure_account(user)
+    _owned_job(pg_session, user, "job-same")
     pg_session.commit()
     user_id = user.id
     barrier = threading.Barrier(2)
@@ -146,6 +156,7 @@ def test_postgres_concurrent_settlement_charges_once(
     user = _user(pg_session)
     credits = CreditService(pg_session)
     credits.ensure_account(user)
+    _owned_job(pg_session, user, "job-settle")
     credits.reserve(user, 6, job_id="job-settle")
     pg_session.commit()
     user_id = user.id
@@ -383,6 +394,7 @@ def test_postgres_refund_rollback_restores_the_hold(
     user = _user(pg_session)
     credits = CreditService(pg_session)
     credits.ensure_account(user)
+    _owned_job(pg_session, user, "job-refund-roll")
     credits.reserve(user, 5, job_id="job-refund-roll")
     pg_session.commit()
     user_id = user.id
@@ -413,6 +425,7 @@ def test_postgres_conflicting_settlement_amount_does_not_charge_again(
     user = _user(pg_session)
     credits = CreditService(pg_session)
     credits.ensure_account(user)
+    _owned_job(pg_session, user, "job-conflict")
     credits.reserve(user, 6, job_id="job-conflict")
     credits.settle(user, 6, job_id="job-conflict")
     pg_session.commit()
