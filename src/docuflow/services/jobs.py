@@ -145,10 +145,10 @@ class JobService:
     def _require_no_financial_history(self, job: Job) -> None:
         """Refuse to delete a job that credit history still names.
 
-        ``credit_reservations.job_id`` and ``credit_ledger.job_id`` are not
-        foreign keys, so a hard delete would keep the financial rows and drop
-        the job they describe. The check runs before any document or job
-        delete. A database foreign key needs a separate migration.
+        The check runs before any document or job delete. Migration 0008 also
+        restricts deletion when a reservation or ledger row references
+        ``(job_id, user_id)``. The ledger foreign key stays NOT VALID so
+        historical orphan ledger rows remain unchanged.
         """
         if job.credits_reserved > 0 or job.credits_settled > 0:
             raise ConflictError("This job has credit history and cannot be removed.")

@@ -12,6 +12,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -119,7 +120,10 @@ class Document(Base):
 
 class Job(Base):
     __tablename__ = "jobs"
-    __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_job_idempotency"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_job_idempotency"),
+        UniqueConstraint("id", "user_id", name="uq_jobs_id_user"),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -174,7 +178,12 @@ class CreditAccount(Base):
 
 
 class CreditLedger(Base):
-    """Append-only credit ledger row. Application services cannot update or delete it."""
+    """Append-only credit ledger row. Application services cannot update or delete it.
+
+    Migration 0008 adds ``fk_credit_ledger_job_restrict`` as NOT VALID.
+    Metadata cannot record NOT VALID, so a database created from these models
+    validates every row, while an upgraded database preserves historical orphans.
+    """
 
     __tablename__ = "credit_ledger"
     __table_args__ = (
@@ -182,6 +191,12 @@ class CreditLedger(Base):
         CheckConstraint(LEDGER_ENTRY_TYPE_SQL, name="ck_credit_ledger_entry_type"),
         CheckConstraint(LEDGER_AMOUNT_SQL, name="ck_credit_ledger_amount_sign"),
         Index("ix_credit_ledger_user_created", "user_id", "created_at"),
+        ForeignKeyConstraint(
+            ["job_id", "user_id"],
+            ["jobs.id", "jobs.user_id"],
+            name="fk_credit_ledger_job_restrict",
+            ondelete="RESTRICT",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -196,7 +211,7 @@ class CreditLedger(Base):
 
 
 class CreditReservation(Base):
-    """Credits held for one job. ``job_id`` is not a foreign key because jobs can be deleted."""
+    """Credits held for one job. ``(job_id, user_id)`` references that job and its owner."""
 
     __tablename__ = "credit_reservations"
     __table_args__ = (
@@ -207,6 +222,12 @@ class CreditReservation(Base):
         CheckConstraint(
             "(status = 'active' AND settled_amount = 0) OR (status <> 'active')",
             name="ck_credit_reservation_active_unsettled",
+        ),
+        ForeignKeyConstraint(
+            ["job_id", "user_id"],
+            ["jobs.id", "jobs.user_id"],
+            name="fk_credit_reservation_job_restrict",
+            ondelete="RESTRICT",
         ),
     )
 

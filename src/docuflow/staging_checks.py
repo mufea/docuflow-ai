@@ -13,7 +13,7 @@ from docuflow.dsn import normalize_database_url
 
 CheckStatus = Literal["PASS", "FAIL", "SKIPPED", "NOT EXECUTED"]
 
-EXPECTED_ALEMBIC_HEAD = "0007_credit_service_hardening"
+EXPECTED_ALEMBIC_HEAD = "0008_job_credit_foreign_keys"
 EXPECTED_PREVIOUS_REVISION = "0002_runtime_reliability"
 QUEUED_RECOVERY_LIMIT_REQUIRED = 100
 
@@ -317,7 +317,7 @@ def audit_staging_blueprint(text: str) -> StagingIssues:
         if cleanup.get("schedule") != "*/15 * * * *":
             issues.errors.append("Staging cleanup cron must stay on */15 * * * *.")
         for key in ("S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_ENDPOINT_URL"):
-            source = ((_service_env_item(cleanup, key) or {}).get("fromService") or {})
+            source = (_service_env_item(cleanup, key) or {}).get("fromService") or {}
             if source.get("name") != "docuflow-staging-api":
                 issues.errors.append(f"Cleanup {key} must copy from docuflow-staging-api, not production.")
         cleanup_db = (_service_env_item(cleanup, "DATABASE_URL") or {}).get("fromDatabase") or {}

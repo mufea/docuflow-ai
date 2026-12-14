@@ -50,7 +50,7 @@ def _user(session: Session) -> User:
 def test_alembic_head_is_the_credit_service_revision() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     assert script.get_heads() == [EXPECTED_ALEMBIC_HEAD]
-    assert EXPECTED_ALEMBIC_HEAD == "0007_credit_service_hardening"
+    assert EXPECTED_ALEMBIC_HEAD == "0008_job_credit_foreign_keys"
 
 
 def test_credit_integrity_migration_sql_is_frozen() -> None:

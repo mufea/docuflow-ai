@@ -142,13 +142,21 @@ def _codes(session: Session, user: User) -> set[str]:
 def test_credit_migrations_remain_frozen() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     assert script.get_heads() == [EXPECTED_ALEMBIC_HEAD]
-    assert EXPECTED_ALEMBIC_HEAD == "0007_credit_service_hardening"
+    assert EXPECTED_ALEMBIC_HEAD == "0008_job_credit_foreign_keys"
     migration_6 = Path("alembic/versions/0006_credit_integrity.py").read_text(encoding="utf-8")
     migration_7 = Path("alembic/versions/0007_credit_service_hardening.py").read_text(encoding="utf-8")
+    migration_8 = Path("alembic/versions/0008_job_credit_foreign_keys.py").read_text(encoding="utf-8")
     assert "docuflow.billing" not in migration_6
     assert "docuflow.billing" not in migration_7
+    assert "docuflow.billing" not in migration_8
     assert "trg_credit_ledger_append_only" in migration_7
     assert 'ondelete="RESTRICT"' in migration_7
+    assert 'down_revision: str | None = "0007_credit_service_hardening"' in migration_8
+    assert "NOT VALID" in migration_8
+    assert "UPDATE credit_ledger" not in migration_8
+    assert "DELETE FROM credit_ledger" not in migration_8
+    assert "UPDATE credit_reservations" not in migration_8
+    assert "DELETE FROM credit_reservations" not in migration_8
 
 
 def test_normal_lifecycle_and_multiple_holds_reconcile(tmp_path: Path) -> None:
