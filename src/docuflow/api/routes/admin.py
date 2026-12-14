@@ -164,7 +164,9 @@ def jobs(
 
 
 @router.post("/credits")
-def grant_credits(payload: CreditAdjust, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def grant_credits(
+    payload: CreditAdjust, admin: User = Depends(require_admin_csrf), db: Session = Depends(get_db)
+) -> dict:
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None:
         from docuflow.exceptions import NotFoundError
@@ -186,7 +188,7 @@ def grant_credits(payload: CreditAdjust, admin: User = Depends(require_admin), d
 
 
 @router.post("/operation-costs")
-def update_cost(payload: CostUpdate, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def update_cost(payload: CostUpdate, admin: User = Depends(require_admin_csrf), db: Session = Depends(get_db)) -> dict:
     row = db.get(OperationCost, payload.operation)
     if row is None:
         row = OperationCost(operation=payload.operation, credits=payload.credits)
