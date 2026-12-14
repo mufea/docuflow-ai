@@ -11,7 +11,7 @@ from docuflow.billing.plans import DEFAULT_OPERATION_COSTS
 from docuflow.config import Settings
 from docuflow.exceptions import AuthorizationError, ConflictError, JobStateError, NotFoundError, ValidationError
 from docuflow.jobs.operations import JOB_OPERATIONS
-from docuflow.models import Job, OperationCost, Plan, User
+from docuflow.models import CreditLedger, CreditReservation, Job, OperationCost, Plan, User
 from docuflow.services.documents import DocumentService
 
 
@@ -132,6 +132,7 @@ class JobService:
             raise AuthorizationError("You cannot remove this job.")
         if job.status not in {"completed", "failed", "cancelled"}:
             raise JobStateError("Only completed, failed, or cancelled jobs can be removed.")
+        self._require_no_financial_history(job)
 
         result_document_ids = list(job.result_document_ids or [])
         queued_document_ids = self.documents.delete_records(user, result_document_ids)
@@ -140,6 +141,22 @@ class JobService:
 
         for document_id in queued_document_ids:
             self.documents.retry_storage_deletions(limit=1, document_id=document_id)
+
+    def _require_no_financial_history(self, job: Job) -> None:
+        """Refuse to delete a job that credit history still names.
+
+        ``credit_reservations.job_id`` and ``credit_ledger.job_id`` are not
+        foreign keys, so a hard delete would keep the financial rows and drop
+        the job they describe. The check runs before any document or job
+        delete. A database foreign key needs a separate migration.
+        """
+        if job.credits_reserved > 0 or job.credits_settled > 0:
+            raise ConflictError("This job has credit history and cannot be removed.")
+        if self.session.get(CreditReservation, job.id) is not None:
+            raise ConflictError("This job has credit history and cannot be removed.")
+        referenced = self.session.scalar(select(CreditLedger.id).where(CreditLedger.job_id == job.id).limit(1))
+        if referenced is not None:
+            raise ConflictError("This job has credit history and cannot be removed.")
 
     def mark_duplicate_conflict(self) -> None:
         raise ConflictError("A job with this idempotency key already exists.")
