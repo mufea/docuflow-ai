@@ -48,7 +48,10 @@ def test_staging_blueprint_is_isolated_and_inline() -> None:
     assert "healthCheckPath: /health" in text
     assert "value: mock" in active
     assert "value: console" in active
-    assert "python -m docuflow.migrate" in active
+    assert "docuflow.migrate" not in active
+    assert "uvicorn docuflow.main:app --host 0.0.0.0 --port $PORT" in active
+    assert "startCommand: python -m docuflow.cleanup" in active
+    assert not Path("infra/render.staging.nodb.yaml").exists()
 
 
 def test_queued_recovery_limit_remains_one_hundred() -> None:

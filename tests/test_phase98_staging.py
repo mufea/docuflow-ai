@@ -151,7 +151,10 @@ def test_staging_blueprint_omits_redis_and_keeps_inline() -> None:
     assert "type: worker" not in active
     assert "name: docuflow-staging-api" in active
     assert "name: docuflow-staging-db" in active
-    assert "python -m docuflow.migrate" in active
+    assert "docuflow.migrate" not in active
+    assert "uvicorn docuflow.main:app --host 0.0.0.0 --port $PORT" in active
+    assert "startCommand: python -m docuflow.cleanup" in active
+    assert not Path("infra/render.staging.nodb.yaml").exists()
     assert "healthCheckPath: /health" in text
 
 

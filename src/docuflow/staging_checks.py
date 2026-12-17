@@ -344,8 +344,17 @@ def audit_staging_blueprint(text: str) -> StagingIssues:
         issues.errors.append("Staging Blueprint must keep EMAIL_BACKEND=console.")
     if "healthCheckPath: /health" not in text:
         issues.errors.append("Staging API health check path must be /health.")
-    if "python -m docuflow.migrate" not in active:
-        issues.errors.append("Staging startup must run python -m docuflow.migrate.")
+    if "docuflow.migrate" in active:
+        issues.errors.append(
+            "Staging API and cleanup must not run Alembic on startup. "
+            "Migration 0008 requires a separate owner decision."
+        )
+    api_start = str(api.get("startCommand") or "")
+    cleanup_start = str(cleanup.get("startCommand") or "")
+    if "uvicorn docuflow.main:app" not in api_start or "docuflow.migrate" in api_start:
+        issues.errors.append("Staging API must start uvicorn without running Alembic.")
+    if cleanup and (cleanup_start != "python -m docuflow.cleanup" or "docuflow.migrate" in cleanup_start):
+        issues.errors.append("Staging cleanup must start python -m docuflow.cleanup without running Alembic.")
     if "fromDatabase:" in active and "docuflow-staging-db" not in active:
         issues.errors.append("Staging services must reference docuflow-staging-db.")
     if "docuflow-staging-redis" in active:
