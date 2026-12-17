@@ -64,6 +64,8 @@ def test_staging_blueprint_yaml_and_provisioning_invariants() -> None:
     active = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     assert "type: redis" not in active
     assert "type: worker" not in active
+    assert "docuflow.migrate" not in active
+    assert not Path("infra/render.staging.nodb.yaml").exists()
 
 
 def test_audit_rejects_paid_postgres_and_nonzero_cleanup() -> None:
@@ -77,6 +79,13 @@ def test_audit_rejects_paid_postgres_and_nonzero_cleanup() -> None:
     )
     issues = audit_staging_blueprint(interval)
     assert any("CLEANUP_INTERVAL_SECONDS=0" in item for item in issues.errors)
+    migrated = text.replace(
+        "startCommand: uvicorn docuflow.main:app --host 0.0.0.0 --port $PORT",
+        "startCommand: python -m docuflow.migrate && uvicorn docuflow.main:app --host 0.0.0.0 --port $PORT",
+        1,
+    )
+    issues = audit_staging_blueprint(migrated)
+    assert any("must not run Alembic" in item for item in issues.errors)
 
 
 def test_audit_rejects_invalid_yaml() -> None:

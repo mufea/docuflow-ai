@@ -14,6 +14,8 @@
 #   JOB_BROKER=inline  — no paid worker, no Redis
 #   Redis is unused while jobs are inline, so it is omitted here.
 #   Production Redis in infra/render.yaml is unchanged.
+#   API and cleanup start commands do not run Alembic. Migration 0008
+#   needs a separate owner decision before either command changes.
 #
 # Cost is not zero. Confirm the live Render price list before applying:
 #   - Free web services: spin-down, 750 instance hours/workspace/month.
@@ -44,7 +46,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: python -m docuflow.migrate && uvicorn docuflow.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn docuflow.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: DOCUFLOW_ENV
@@ -124,7 +126,7 @@ services:
     runtime: python
     schedule: "*/15 * * * *"
     buildCommand: pip install -r requirements.txt
-    startCommand: python -m docuflow.migrate && python -m docuflow.cleanup
+    startCommand: python -m docuflow.cleanup
     envVars:
       - key: DOCUFLOW_ENV
         value: production
